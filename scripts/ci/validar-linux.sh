@@ -20,7 +20,15 @@ export P5_REQUIRE_COMMA_LOCALE=1
 python3 scripts/manutencao/restaurar-recursos-release.py
 python3 verificar_base.py --extrair
 python3 verificar_base.py --integrado --extrair
-cmake -S cpp -B build-nativo -G Ninja -DCMAKE_BUILD_TYPE=Release -DINDE_BUILD_CORE_TESTS=ON
+cmake_options=()
+if [ "$(. /etc/os-release; echo "$ID-$VERSION_ID")" = debian-12 ]; then
+  python3 scripts/ci/preparar-icu-privada.py --saida "$evidence/icu74"
+  private_icu="$evidence/icu74/runtime"
+  export PKG_CONFIG_PATH="$private_icu/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+  export LD_LIBRARY_PATH="$private_icu/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  cmake_options+=("-DINDE_PRIVATE_ICU_PREFIX=$private_icu")
+fi
+cmake -S cpp -B build-nativo -G Ninja -DCMAKE_BUILD_TYPE=Release -DINDE_BUILD_CORE_TESTS=ON "${cmake_options[@]}"
 cmake --build build-nativo --parallel 2
 case "$(. /etc/os-release; echo "$ID-$VERSION_ID")" in
   ubuntu-24.04) abi_base=ubuntu-24.04 ;;
@@ -34,6 +42,7 @@ python3 tests/project_file/test_prediction_model.py -v
 python3 tests/test_release_resources.py -v
 python3 tests/test_linux_abi.py -v
 python3 tests/test_safe_source_extract.py -v
+python3 tests/test_ambiente_importacao.py -v
 cmake -S tests/project_file -B build-linux-sanitize -G Ninja -DCMAKE_BUILD_TYPE=Debug -DP5_SANITIZE=ON
 cmake --build build-linux-sanitize --parallel 2
 ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \

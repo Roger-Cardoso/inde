@@ -80,7 +80,8 @@ def main():
             'Requer Python 3, GTKmm 4.8+, libsoup 3, libsecret, xdg-utils, zip,\n'
             'as bibliotecas nativas indicadas em BIBLIOTECAS.json e um desktop\n'
             'com Secret Service. O cofre poderá pedir desbloqueio ao conectar.\n'
-            'As bibliotecas do sistema não estão embutidas. Este candidato\n'
+            'As bibliotecas do desktop não estão embutidas. ICU privada, quando\n'
+            'incluída, consta em BIBLIOTECAS.json e acompanha a licença. O candidato\n'
             'foi montado no sistema registrado em BIBLIOTECAS.json; não presume\n'
             'compatibilidade com distribuições anteriores ou outros sistemas.\n\n'
             'A extração não registra o aplicativo no menu nem escolhe o padrão\n'
@@ -220,7 +221,8 @@ os.execve(launcher, [str(launcher), str(project)], env)
             'libc': list(platform.libc_ver()), 'linked_libraries': dependencies,
             'linux_baseline': args.base_linux, 'binary_requirements': abi,
             'runtime_additions': ['Python 3', 'libsecret-1.so.0', 'xdg-open', 'zip', 'Secret Service'],
-            'libraries_bundled': False}, indent=2, ensure_ascii=False) + '\n')
+            'libraries_bundled': (package / 'lib/inde/libicuuc.so.74').is_file(),
+            'private_runtime': ['ICU 74.2'] if (package / 'lib/inde/libicuuc.so.74').is_file() else []}, indent=2, ensure_ascii=False) + '\n')
         files = {}
         for path in sorted(package.rglob('*')):
             if path.is_symlink():

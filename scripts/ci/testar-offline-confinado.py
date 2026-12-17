@@ -28,7 +28,7 @@ command = ['bwrap', '--ro-bind', '/', '/', '--tmpfs', str(Path.home()),
            "mkdir -m 700 /tmp/home /tmp/runtime; "
            "cat /proc/self/mountinfo > /tmp/evidence/mountinfo.txt; "
            "cat /proc/net/route > /tmp/evidence/network-routes.txt; "
-           "strace -f -qq -e trace=%file,%network -o /tmp/evidence/syscalls.log "
+           "strace -f -qq -e trace=%file,%network -o '|gzip -1 > /tmp/evidence/syscalls.log.gz' "
            "xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp' "
            "dbus-run-session -- sh -ec '"
            "xfwm4 --compositor=off >/tmp/evidence/wm.log 2>&1 & "

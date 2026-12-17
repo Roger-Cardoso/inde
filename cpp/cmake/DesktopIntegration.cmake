@@ -1,6 +1,17 @@
 # The base is EXCLUDE_FROM_ALL, so its install rules are not inherited.
 # Install the active target and current metadata without editing frozen sources.
 include(GNUInstallDirs)
+if(INDE_PRIVATE_ICU_PREFIX)
+  foreach(component icudata icuuc icui18n)
+    set(private_library "${INDE_PRIVATE_ICU_PREFIX}/lib/lib${component}.so.74.2")
+    if(NOT EXISTS "${private_library}")
+      message(FATAL_ERROR "Private ICU 74.2 component missing: ${private_library}")
+    endif()
+    # Copy real regular files under their ABI names, without global symlinks.
+    install(FILES "${private_library}" DESTINATION lib/inde RENAME "lib${component}.so.74")
+  endforeach()
+  install(FILES "${INDE_PRIVATE_ICU_PREFIX}/ICU-LICENSE.txt" DESTINATION share/doc/inde)
+endif()
 install(TARGETS inde RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES ${CMAKE_CURRENT_LIST_DIR}/../../packaging/io.github.inde.desktop
   DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)

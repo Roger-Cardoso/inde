@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sysconfig
 
-KEYS = ('XDG_CONFIG_HOME', 'GTK_IM_MODULE', 'GTK_THEME', 'GSK_RENDERER', 'GDK_DEBUG', 'GDK_DISABLE', 'FONTCONFIG_FILE', 'FONTCONFIG_PATH')
+KEYS = ('XDG_CONFIG_HOME', 'GTK_IM_MODULE', 'GTK_THEME', 'GSK_RENDERER', 'GDK_DEBUG', 'GDK_DISABLE', 'FONTCONFIG_FILE', 'FONTCONFIG_PATH', 'LD_LIBRARY_PATH')
 KEY = 'INDE_PUBLICACAO_AMBIENTE_DESKTOP'
 
 
@@ -41,6 +41,12 @@ def native_environment(profile, resources, environment=None, has_ibus=None):
         env[KEY] = json.dumps({key: env.get(key) for key in KEYS})
     env['XDG_CONFIG_HOME'] = str(Path(profile).resolve())
     env['INDE_PUBLICACAO_RECURSOS'] = str(Path(resources).resolve())
+    resource_path = Path(resources).resolve()
+    if resource_path.name == 'inde' and resource_path.parent.name == 'share':
+        private = resource_path.parent.parent / 'lib/inde'
+        if (private / 'libicuuc.so.74').is_file():
+            env['LD_LIBRARY_PATH'] = str(private) + (os.pathsep + env['LD_LIBRARY_PATH']
+                                                       if env.get('LD_LIBRARY_PATH') else '')
     if env.get('GTK_IM_MODULE') == 'ibus' and not (ibus_available() if has_ibus is None else has_ibus):
         # Let GTK select a built-in or platform context when no external IBus module exists.
         env.pop('GTK_IM_MODULE', None)

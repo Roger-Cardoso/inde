@@ -38,6 +38,22 @@ class DesktopEnvironmentTests(unittest.TestCase):
         env=ambiente.native_environment('/tmp/profile',BASE,{},False)
         self.assertNotIn('XDG_CONFIG_HOME',ambiente.desktop_environment(env))
 
+    def test_private_icu_is_scoped_to_app_and_browser_keeps_original_library_path(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);resources=root/'share/inde';resources.mkdir(parents=True)
+            private=root/'lib/inde';private.mkdir(parents=True);(private/'libicuuc.so.74').touch()
+            original={'PATH':os.environ['PATH'],'LD_LIBRARY_PATH':'/desktop/libraries'}
+            native=ambiente.native_environment(root/'profile',resources,original,False)
+            self.assertEqual(native['LD_LIBRARY_PATH'],str(private)+os.pathsep+'/desktop/libraries')
+            self.assertEqual(ambiente.desktop_environment(native),original)
+
+    def test_private_icu_does_not_add_library_path_to_browser_when_original_is_unset(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);resources=root/'share/inde';resources.mkdir(parents=True)
+            private=root/'lib/inde';private.mkdir(parents=True);(private/'libicuuc.so.74').touch()
+            native=ambiente.native_environment(root/'profile',resources,{},False)
+            self.assertNotIn('LD_LIBRARY_PATH',ambiente.desktop_environment(native))
+
 class ImportReviewTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory(prefix='pub03-import-');self.root=Path(self.temp.name);self.report=importacao.demo(self.root/'demo')
