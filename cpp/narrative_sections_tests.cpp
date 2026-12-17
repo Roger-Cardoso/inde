@@ -164,7 +164,7 @@ int main(int argc,char **argv){
     sample.anchors.push_back({project::new_uuid(),"Alvo nomeado",7,12});const auto source_reference=sample.anchors.back().id;
     sample.anchors.push_back({project::new_uuid(),"Vizinho nomeado",13,20});const auto neighbor_reference=sample.anchors.back().id;
     sample.formatting={{project::DocumentTextStyle::Italic,7,12,{}},{project::DocumentTextStyle::Bold,13,20,{}}};
-    for(const auto interval:{std::pair<std::size_t,std::size_t>{7,12},{13,20}}) {
+    for(const auto &interval:{std::pair<std::size_t,std::size_t>{7,12},{13,20}}) {
       const auto top=project::new_uuid();sample.resmas.push_back({project::new_uuid(),"Alternativas",top,interval.first,interval.second,{{top,"Ativa",{}},{project::new_uuid(),"Coberta",std::make_shared<project::DocumentLeafContent>(project::DocumentLeafContent{"Outra possibilidade",{}})}}});
     }
     const auto result=move_narrative_block({sample,{9,8}},direction);
