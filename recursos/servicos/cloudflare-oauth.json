@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "client_id": "0b58489db3d5581f44a2c41dbb5947e4",
+  "redirect_uri": "http://127.0.0.1:18391/callback",
+  "registration_status": "private_client_registered_by_publisher",
+  "token_endpoint_auth_method": "none",
+  "grant_types": [
+    "authorization_code",
+    "refresh_token"
+  ],
+  "scopes": [
+    "account-settings.read",
+    "user-details.read",
+    "workers-scripts.admin",
+    "d1.write",
+    "challenge-widgets.write"
+  ]
+}

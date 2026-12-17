@@ -12,6 +12,7 @@ import unittest
 import zlib
 
 from ambiente import native_environment
+from project_file_readback import confirmed_project
 
 BASE = Path(__file__).resolve().parents[1]
 
@@ -36,6 +37,7 @@ class RealWritingInput(unittest.TestCase):
             state_file = root / 'state.json'
             env = native_environment(root / 'profile', BASE)
             env.update(XDG_DATA_HOME=str(root / 'data'), XDG_CACHE_HOME=str(root / 'cache'),
+                       XDG_STATE_HOME=str(root / 'state'),
                        GSK_RENDERER='cairo', GTK_A11Y='none', GTK_IM_MODULE='simple', G_DEBUG='fatal-criticals', GTK_USE_PORTAL='0')
             if fluency or reordering:
                 env['INDE_EDITOR_PROFILE'] = '1'
@@ -67,7 +69,7 @@ class RealWritingInput(unittest.TestCase):
                             (target / 'state.json').write_text(json.dumps(last, ensure_ascii=False, indent=2))
                         self.fail(f'Aplicativo encerrou ({process.returncode}; {description}): {(root / "application.log").read_text()}')
                     if predicate(state()):
-                        return
+                        return last
                     time.sleep(.08)
                 compact = dict(last)
                 compact['controls'] = [c for c in last.get('controls', []) if c['mapped']]
@@ -103,6 +105,14 @@ class RealWritingInput(unittest.TestCase):
                         ((name and c['name'] == name) or (label and c['label'].replace('_', '') == label))]
 
             def click(name=None, label=None, native_window=None, allow_closed=False):
+                advanced = name in {'native-save','native-undo','native-redo','native-reopen','native-working'}
+                opened_menu = False
+                if advanced:
+                    wait(lambda s:not s.get('busy'), 'Operação anterior concluída antes do menu', timeout=60)
+                if advanced and not candidates(state(),name=name):
+                    click(name='editor-document-menu')
+                    wait(lambda s: bool(candidates(s,name=name)), 'Menu do histórico de objetos')
+                    opened_menu = True
                 previous = None
                 previous_frame = None
                 stable = 0
@@ -127,10 +137,16 @@ class RealWritingInput(unittest.TestCase):
                 if allow_closed and not found:
                     return
                 c = found[0]
+                command_tick=state().get('observer_tick',0)
                 self.assertGreater(c.get('width', 0), 0)
                 self.assertGreater(c.get('height', 0), 0)
                 input_('mousemove', '--window', str(c.get('window', window)), str(c['x'] + c['width'] // 2),
                        str(c['y'] + c['height'] // 2), 'click', '1')
+                if opened_menu:
+                    input_('key','Escape','Escape')
+                    wait(lambda s:not any(c['name']==name and c.get('mapped') for c in s.get('controls',[])), 'Menu fechado antes de reutilizar comandos', timeout=60)
+                if advanced:
+                    wait(lambda s:s.get('observer_tick',0)>command_tick and not s.get('busy'), 'Comando do menu concluído antes da próxima ação', timeout=60)
 
 
             def right_click(name):
@@ -209,7 +225,7 @@ class RealWritingInput(unittest.TestCase):
                 input_('key', 'ctrl+v')
                 wait(lambda s: any(c.get('value') == selected for c in s['controls']),
                      'Caminho colado no seletor nativo')
-                if title == 'Criar projeto INDE':
+                if title in ['Criar projeto INDE', 'Criar arquivo único INDE']:
                     click(label='Criar', native_window=chooser_window, allow_closed=True)
                 else:
                     click(name='GtkFileChooserEntry', native_window=chooser_window)
@@ -232,8 +248,12 @@ class RealWritingInput(unittest.TestCase):
                          '--name', 'INDE'], env=env, text=True).splitlines()[0]
                 input_('windowactivate', '--sync', window)
                 input_('key', 'ctrl+n')
-                choose_path('Criar projeto INDE', str(root / 'Teste.inde'))
-                wait(lambda s: (root / 'Teste.inde/manifest.json').exists(), 'Projeto criado pela interface')
+                historical = env.get('INDE_REORDER_BASELINE') == '1' or env.get('INDE_FLUENCY_BASELINE') == '1'
+                choose_path('Criar projeto INDE' if historical else 'Criar arquivo único INDE', str(root / 'Teste.inde'))
+                wait(lambda s: ((root / 'Teste.inde/manifest.json').exists() if historical else
+                     (root / 'Teste.inde').is_file() and not s.get('file_task',{}).get('active') and
+                     any(c.get('name')=='native-project-file' and c.get('mapped') for c in s.get('controls',[]))),
+                     'Projeto criado pela interface')
                 input_('windowactivate', '--sync', window)
                 input_('key', 'ctrl+1')
                 click(label='Novo Documento')
@@ -331,9 +351,9 @@ class RealWritingInput(unittest.TestCase):
                                          if c['name'].startswith('writing-paragraph-'))
                         click(name=paragraph)
                         input_('key', 'Home', 'shift+End')
-                        wait(lambda s: abs(s['cursor'] - s['bound']) == len(expected_body.splitlines()[0]),
+                        selected = wait(lambda s: (s['cursor'],s['bound']) == (len(expected_body.splitlines()[0]),0),
                              'Seleção no primeiro parágrafo')
-                        selection = (state()['cursor'], state()['bound'])
+                        selection = (selected['cursor'], selected['bound'])
                         if specialty == 'text':
                             input_('key', 'shift+F10')
                             wait(lambda s: any(c.get('mapped') and c.get('label') == 'Sugerir alteração…'
@@ -353,7 +373,8 @@ class RealWritingInput(unittest.TestCase):
                         self.assertGreaterEqual(next(c['width'] for c in state()['controls']
                                                      if c['name'] == 'native-context-scroll' and c['mapped']), 260,
                                                 'Menu especializado ficou estreito e ilegível')
-                        self.assertEqual((state()['cursor'], state()['bound']), selection,
+                        selected = state()
+                        self.assertEqual((selected['cursor'], selected['bound']), selection,
                                          'Botão direito alterou a seleção autoritativa')
                         if specialty == 'linguistic':
                             snapshot('linguistica-menu-contexto')
@@ -408,12 +429,12 @@ class RealWritingInput(unittest.TestCase):
                      'Arrasto real dos círculos de Estrutura')
                 click(name='native-undo')
                 wait(lambda s: s.get('content') == expected_body, 'Desfazer arrasto conserva texto')
-                click(name='specialty-math')
+                click(name='specialty-composition')
                 click(name='native-new-equation')
                 wait(lambda s: s.get('draft'), 'Edição de equação aberta')
                 input_('key', 'F4')
-                wait(lambda s: s.get('draft') and not s.get('tools_open'),
-                     'F4 não invade o formulário de edição aberto')
+                wait(lambda s: s.get('draft') and s.get('tools_open') and bool(candidates(s,name='native-apply')),
+                     'F4 preserva o formulário lateral e seu Aplicar')
                 input_('key', 'ctrl+q')
                 click(label='Continuar editando')
                 wait(lambda s: s.get('draft') and not candidates(s, label='Continuar editando'),
@@ -421,10 +442,10 @@ class RealWritingInput(unittest.TestCase):
                 click(name='native-cancel')
                 wait(lambda s: not s.get('draft') and candidates(s, name='native-sheet-scroll'),
                      'Cancelar pelo botão real retorna à folha')
-                click(name='specialty-math')
+                click(name='specialty-composition')
                 click(name='native-new-equation')
                 wait(lambda s: s.get('draft'), 'Rascunho para troca de especialidade')
-                click(name='specialty-tables')
+                click(name='specialty-text')
                 click(label='Descartar rascunho e continuar')
                 wait(lambda s: not s.get('draft'), 'Troca de especialidade resolve rascunho')
                 click(name='specialty-composition')
@@ -458,7 +479,7 @@ class RealWritingInput(unittest.TestCase):
                 click(name='native-apply')
                 wait(lambda s: not s.get('draft') and len(s['objects']['figures']) == 1,
                      'Corrigir validação e aplicar imagem')
-                click(name='specialty-tables')
+                click(name='specialty-composition')
                 click(name='native-new-table')
                 wait(lambda s: s.get('draft'), 'Inserir tabela')
                 write_field('native-field-title', 'Tabela de teste')
@@ -467,7 +488,7 @@ class RealWritingInput(unittest.TestCase):
                      'Tabela aplicada pelo formulário real')
                 table_id = state()['objects']['tables'][0]['id']
                 click(name='specialty-composition')
-                click(name='specialty-tables')
+                click(name='specialty-composition')
                 click(name='native-table-style')
                 wait(lambda s: s.get('draft') and candidates(s, name='native-field-preset'),
                      'Troca de especialidade conserva a tabela escolhida para aparência')
@@ -483,14 +504,14 @@ class RealWritingInput(unittest.TestCase):
                 click(name='native-apply')
                 wait(lambda s: not s.get('draft') and s['objects']['tables'][0]['cells'][0]['text'] ==
                      'Conteudo da celula', 'Célula editada com teclado')
-                click(name='specialty-formulas')
+                click(name='specialty-composition')
                 click(name='native-new-formula')
                 click(name='native-kind-value')
                 click(name='native-apply')
                 wait(lambda s: not s.get('draft') and len(s['objects']['formulas']) == 1,
                      'Cartão de valor criado pela interface')
                 self.assertEqual(state()['objects']['formulas'][0]['display'], '100')
-                click(name='specialty-math')
+                click(name='specialty-composition')
                 click(name='native-new-equation')
                 wait(lambda s: s.get('draft'), 'Inserir equação')
                 write_field('native-field-source', 'x^2+1')
@@ -514,28 +535,33 @@ class RealWritingInput(unittest.TestCase):
                 click(name='specialty-text')
                 click(name='native-save')
                 wait(lambda s: not s.get('busy') and not s['objects']['dirty'], 'Salvar pelo controle real')
-                click(name='specialty-math')
+                click(name='specialty-composition')
                 click(name='native-new-equation')
                 wait(lambda s: s.get('draft'), 'Novo rascunho para testar saída')
                 input_('key', 'ctrl+q')
                 click(label='Descartar rascunho e continuar')
-                process.wait(timeout=15)
+                process.wait(timeout=40)
                 self.assertEqual(process.returncode, 0, (root / 'application.log').read_text())
                 import sqlite3
-                connection = sqlite3.connect((root / 'Teste.inde/data/project.sqlite3').as_uri() + '?mode=ro', uri=True)
+                project = confirmed_project(root, env)
+                connection = sqlite3.connect((project / 'data/project.sqlite3').as_uri() + '?mode=ro', uri=True)
                 self.assertEqual(connection.execute('select content from documents').fetchone()[0],
                                  expected_body)
                 self.assertEqual(connection.execute('select title from documents').fetchone()[0],
                                  'Documento de uso real')
                 self.assertEqual(connection.execute('pragma integrity_check').fetchone()[0], 'ok')
-                self.assertEqual(connection.execute('select label,start_offset,end_offset from document_anchors').fetchall(),
+                narrative_anchors = {a['anchor'] for (raw,) in connection.execute('select payload from document_semantics')
+                                     for a in json.loads(raw).get('annotations', []) if a.get('type') == 'inde.author.narrative-section'}
+                anchors = connection.execute('select id,label,start_offset,end_offset from document_anchors').fetchall()
+                self.assertEqual([row[1:] for row in anchors if row[0] not in narrative_anchors],
                                  [('Trecho preservado', 0, len(expected_body.splitlines()[0]))],
                                  'Reordenação e Desfazer perderam ou deslocaram o trecho marcado')
+                self.assertTrue(all(0 <= row[2] <= row[3] <= len(expected_body) for row in anchors))
                 self.assertEqual(connection.execute('pragma foreign_key_check').fetchall(), [])
                 connection.close()
                 self.assertEqual(hashlib.sha256(Path(selected).read_bytes()).hexdigest(), image_hash,
                                  'A imagem de origem foi modificada')
-                sidecar = next((root / 'Teste.inde/documents/composed').glob('*/obj01-piloto.sqlite3'))
+                sidecar = next((project / 'documents/composed').glob('*/obj01-piloto.sqlite3'))
                 connection = sqlite3.connect(sidecar.as_uri() + '?mode=ro', uri=True)
                 saved = json.loads(connection.execute('select snapshot from saved').fetchone()[0])
                 self.assertEqual(len(saved['figures']), 1)

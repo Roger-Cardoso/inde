@@ -2,6 +2,7 @@
 Worker gates are enabled only by the explicit observer host, never normal INDE.
 """
 import json
+from graphical_checkpoints import checkpoint
 import os
 from pathlib import Path
 import signal
@@ -81,36 +82,46 @@ try:
     time.sleep(.8);assert manager.poll() is None
     seq,initial=saved();start('cancel');document();append(' Cancelar e retomar.')
     expected=observed()['content'];gate('reading');heartbeat()
+    checkpoint('C01')
     assert not any(c.get('sensitive') for c in observed()['controls'] if c['name'].startswith('writing-paragraph-'))
+    checkpoint('C02')
     input_('type','--clearmodifiers','IGNORAR');input_('key','ctrl+s','ctrl+alt+h','ctrl+alt+s')
     click(label='Cancelar salvamento')
     wait(lambda s:not s.get('file_task',{}).get('active') and 'cancelado' in s['file_task']['message'],'Cancelamento concluído')
     hold.unlink(missing_ok=True);assert saved()==(seq,initial);assert observed()['content']==expected
+    checkpoint('C03')
     gate('committing')
     wait(lambda s:any(c.get('mapped') and c.get('label')=='Cancelar salvamento' and not c.get('sensitive') for c in s['controls']),'Cancelamento indisponível após fronteira')
+    checkpoint('C04')
     input_('key','ctrl+q');wait(lambda s:s['file_task']['exit_requested'],'Sair ficou pendente');heartbeat()
     click(label='Continuar no editor');wait(lambda s:not s['file_task']['exit_requested'],'Retirar pedido de saída')
+    checkpoint('C05')
     input_('key','Escape');heartbeat();hold.unlink();settled()
     assert saved()==(seq+1,expected)
+    checkpoint('C06')
     # Kill the owned process while candidate rows exist, before COMMIT. The
     # next native open must roll back that candidate and offer the workspace.
     append(' Interrompido durante a confirmacao.');crash_text=observed()['content'];gate('committing');heartbeat()
     os.killpg(app.pid,signal.SIGKILL);app.wait(timeout=10);log.close();hold.unlink()
     start('rollback-reopen');click(label='Retomar o trabalho preservado');document()
     assert saved()==(seq+1,expected);assert observed()['content']==crash_text
+    checkpoint('C07')
     input_('key','ctrl+s');wait(lambda s:saved()[1]==crash_text,'Recuperação confirmada');settled()
     assert saved()[0]==seq+2
     append(' Sair depois de salvar.');exit_text=observed()['content'];gate('reading')
     input_('key','alt+F4');wait(lambda s:s['file_task']['exit_requested'],'Fechamento aguarda operação');heartbeat()
     hold.unlink();assert app.wait(timeout=30)==0;log.close();assert saved()==(seq+3,exit_text)
+    checkpoint('C08')
     start('failed-exit');document();append(' Rascunho da falha.');failed_text=observed()['content']
     os.chmod(packet.parent,0o500);input_('key','ctrl+q');click(label='Encerrar preservando o trabalho')
     assert app.wait(timeout=30)==0;log.close();os.chmod(packet.parent,0o700)
     start('recover-failed-exit');click(label='Retomar o trabalho preservado');document()
     assert observed()['content']==failed_text
+    checkpoint('C09')
     input_('key','ctrl+s');wait(lambda s:saved()[1]==failed_text,'Salvar após falha');settled()
     input_('key','ctrl+shift+w')
     wait(lambda s:not s.get('objects') and not s.get('file_task',{}).get('active'),'Fechar projeto depois de confirmar')
+    checkpoint('C10')
     quit_normal()
     for p in root.glob('*.log'):assert not any(x in p.read_text() for x in ['Gtk-CRITICAL','Gdk-CRITICAL','GLib-GObject-CRITICAL']),p
     (root/'resultado.json').write_text(json.dumps(dict(responsive_event_loop=True,editing_paused=True,early_cancel_preserves_file_and_work=True,retry_after_cancel=True,

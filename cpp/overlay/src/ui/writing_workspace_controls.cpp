@@ -1,3 +1,5 @@
+#include "editor_contrast.hpp"
+#include "inde/ui/application_theme.hpp"
 #include "inde/ui/author_diagnostics.hpp"
 #include "ui/editor_color_picker.hpp"
 #include "inde/ui/accessibility.hpp"
@@ -250,7 +252,7 @@ WritingWorkspace::value_tag(S style, const std::string &value) {
   else if (style == S::FontSize)
     tag->property_size_points() = std::stoi(value);
   else if (style == S::Foreground)
-    tag->property_foreground_rgba() = Gdk::RGBA(value);
+    tag->property_foreground_rgba() = readable_ink(Gdk::RGBA(value),Gdk::RGBA(application_theme_is_dark()?"#1a2028":"#ffffff"));
   value_tags_.push_back({style, value, tag});
   return tag;
 }

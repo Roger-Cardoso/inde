@@ -1,0 +1,60 @@
+{
+  "format": "inde-count-model-v1",
+  "language": "por",
+  "variety": "Portuguese, mixed variants; not an exclusive pt-BR corpus",
+  "source": "Tatoeba Portuguese weekly export",
+  "source_url": "https://downloads.tatoeba.org/exports/per_language/por/por_sentences.tsv.bz2",
+  "credits_url": "https://downloads.tatoeba.org/exports/per_language/por/por_sentences_detailed.tsv.bz2",
+  "snapshot_date": "2026-12-12",
+  "license": "CC BY 2.0 FR",
+  "license_url": "https://creativecommons.org/licenses/by/2.0/fr/",
+  "source_sha256": "19bb5ae862ccdbd1fd66120792b6c9d63caa691f95555390a88cb9ef02417aba",
+  "credits_sha256": "3bbf6a09324346041fe6644711de1f41f553b8c5c151b8dcaa448176d1739871",
+  "model_sha256": "c3a47bbf912ebb22db729b313f0395531884f9a86de0d72c2645a9222dfd2cd2",
+  "model_bytes": 3845431,
+  "unique_source_sentences": 446203,
+  "unique_tokenized_segments": 461790,
+  "train_segments": 438728,
+  "heldout_segments": 23062,
+  "train_tokens": 3214148,
+  "evaluation_cases": 20000,
+  "evaluation_sha256": "59ad1086cf511f4fa4eb09cd911df9900a2750de09102e63fe29e99bbc668c76",
+  "ngrams": {
+    "1": 40000,
+    "2": 80000,
+    "3": 60000,
+    "4": 30000,
+    "5": 15000
+  },
+  "maximum_order": 5,
+  "pruning": {
+    "order_1_to_3_min": 2,
+    "order_4_to_5_min": 3,
+    "max_successors_per_context": 16,
+    "order_limits": {
+      "1": 40000,
+      "2": 80000,
+      "3": 60000,
+      "4": 30000,
+      "5": 15000
+    }
+  },
+  "split": "SHA256(NFC+casefold tokenized whole punctuation-bounded segment) % 20 == 0 held out; remaining 95% training; exact token sequences deduplicated before splitting",
+  "transformations": [
+    "deduplicate normalized sentences and tokenized segments (including punctuation variants)",
+    "split at sentence and clause punctuation",
+    "Unicode letter tokens with internal apostrophes or hyphens",
+    "drop numbers and other symbols",
+    "NFC and casefold",
+    "count up to five-grams",
+    "add end-of-segment marker",
+    "prune rare sequences and cap conditional alternatives"
+  ],
+  "authors_file": "CONTRIBUTORS.txt",
+  "evaluation_limitations": [
+    "mixed Portuguese variants",
+    "many translation variants and recurring names; near-duplicates may remain across folds",
+    "sentence collection, not representative of all literary prose",
+    "no user manuscript used"
+  ]
+}

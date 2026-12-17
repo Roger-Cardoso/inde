@@ -2,9 +2,11 @@
 #include "inde/persistence/json.hpp"
 #include "project_file_operation.hpp"
 #include "project_file_transport.hpp"
+#include <algorithm>
 #include <fcntl.h>
 #include <fstream>
 #include <glib.h>
+#include <limits>
 #include <sys/stat.h>
 #include <unistd.h>
 namespace inde::project_file {
@@ -271,6 +273,76 @@ void FileSession::finish(OperationControl *control) {
 std::vector<Revision> FileSession::history(OperationControl *control) const {
   return impl_->store.history(control);
 }
+std::vector<RecoveryArea> FileSession::recovery_areas(OperationControl *control) const {
+  std::map<std::string, std::string> registered;
+  std::size_t inspected{};
+  for (const auto &entry : fs::directory_iterator(impl_->root)) {
+    if (control) control->check();
+    need(++inspected <= 20000, "inventory_limit", "Há registros demais para esta consulta.");
+    const auto name = entry.path().filename().string();
+    if (name != "session.json" && !(name.starts_with("reserved-") && name.ends_with(".json")))
+      continue;
+    try {
+      const auto v = parse_json(read(entry.path()), 16384);
+      need(v.as_object().size() == 8 && v.at("format").as_string() == "INDE-WORKSPACE-1" &&
+           v.at("file").as_string() == impl_->file.string() &&
+           v.at("project").as_string() == impl_->base.project_id &&
+           v.at("store").as_string() == impl_->base.store_id,
+           "session_metadata", "Registro de outra área");
+      const auto working = v.at("working").as_string();
+      need(working.size() == 46 && working.starts_with("work-") && working.ends_with(".inde") &&
+           g_uuid_string_is_valid(working.substr(5, 36).c_str()), "session_metadata", "Área inválida");
+      need(v.at("sequence").as_integer() >= 0 && v.at("hash").as_string().size() == 64 &&
+           (v.at("status").as_string() == "working" || v.at("status").as_string() == "clean"),
+           "session_metadata", "Registro incompleto");
+      registered[working] = "Estado de origem " + std::to_string(v.at("sequence").as_integer());
+    } catch (const std::exception &) {
+      // Invalid descriptors never confer authority or cause removal. Their
+      // directories remain visible below as unregistered preserved data.
+    }
+  }
+  std::vector<RecoveryArea> result;
+  for (const auto &entry : fs::directory_iterator(impl_->root)) {
+    if (control) control->check();
+    const auto name = entry.path().filename().string();
+    if (!name.starts_with("work-")) continue;
+    RecoveryArea area;
+    area.path = entry.path(); area.current = area.path == impl_->work;
+    area.registered = registered.contains(name);
+    area.note = area.registered ? registered.at(name) : "Sem registro validado; conteúdo preservado";
+    const auto status = entry.symlink_status();
+    if (!fs::is_directory(status)) {
+      area.regular = false;
+    } else {
+      for (const auto &component : fs::recursive_directory_iterator(area.path)) {
+        if (control) control->check();
+        need(++inspected <= 20000, "inventory_limit", "A consulta excedeu o limite de componentes.");
+        const auto type = component.symlink_status();
+        if (fs::is_regular_file(type) && fs::hard_link_count(component.path()) == 1) {
+          const auto size = fs::file_size(component.path());
+          need(size <= std::numeric_limits<std::uint64_t>::max() - area.bytes,
+               "inventory_limit", "O tamanho da área excede o limite da consulta.");
+          ++area.files; area.bytes += size;
+        } else if (!fs::is_directory(type)) {
+          area.regular = false;
+        }
+      }
+    }
+    if (!area.regular) area.note += "; há links ou componentes não regulares";
+    result.push_back(std::move(area));
+  }
+  for (const auto &[name, note] : registered) {
+    const auto path = impl_->root / name;
+    if (std::none_of(result.begin(), result.end(), [&](const auto &area) { return area.path == path; })) {
+      RecoveryArea missing;
+      missing.path = path; missing.registered = true; missing.regular = false;
+      missing.note = note + "; a área indicada não está disponível; registro preservado";
+      result.push_back(std::move(missing));
+    }
+  }
+  std::sort(result.begin(), result.end(), [](const auto &a, const auto &b) { return a.path < b.path; });
+  return result;
+}
 void FileSession::copy_to(const fs::path &path,
                           OperationControl *control) const {
   need(directory_matches(impl_->store, impl_->base, impl_->work, impl_->file,
@@ -279,6 +351,11 @@ void FileSession::copy_to(const fs::path &path,
   impl_->store.copy_to(path, control);
 }
 State FileSession::restore(std::int64_t sequence, OperationControl *control) {
+  return restore(sequence, control, {});
+}
+State FileSession::restore(
+    std::int64_t sequence, OperationControl *control,
+    const std::function<void(const fs::path &)> &prepare) {
   need(!impl_->uncertain, "reopen_required",
        "Reabra para conferir a confirmação anterior.");
   need(directory_matches(impl_->store, impl_->base, impl_->work, impl_->file,
@@ -291,6 +368,10 @@ State FileSession::restore(std::int64_t sequence, OperationControl *control) {
   }
   const auto next_work = impl_->root / ("work-" + uuid() + ".inde");
   unpack_directory(impl_->store, sequence, next_work, control, false);
+  if (prepare)
+    prepare(next_work);
+  if (control)
+    control->check();
   impl_->base = impl_->store.restore(impl_->base, sequence,
                                      "Retomar estado no editor", control);
   impl_->work = next_work;

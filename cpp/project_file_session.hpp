@@ -8,6 +8,13 @@ struct RecoveryRequired : Error {
   bool resumable{true};
   RecoveryRequired(std::filesystem::path, bool, bool = true);
 };
+struct RecoveryArea {
+  std::filesystem::path path;
+  bool current{}, registered{}, regular{true};
+  std::uint64_t bytes{};
+  std::size_t files{};
+  std::string note;
+};
 // Persistent native workspace. Destruction never declares an unflushed editor
 // clean. The caller must flush every writer before save/finish.
 class FileSession {
@@ -24,7 +31,13 @@ public:
   State save(const std::string &label, OperationControl * = nullptr);
   void finish(OperationControl * = nullptr);
   std::vector<Revision> history(OperationControl * = nullptr) const;
+  // Read-only inventory, never a cleanup/repair or a claim of valid contents.
+  std::vector<RecoveryArea> recovery_areas(OperationControl * = nullptr) const;
   State restore(std::int64_t sequence, OperationControl * = nullptr);
+  // Validate/prepare the isolated materialization before publishing its state.
+  // A failed callback leaves the current file head and workspace unchanged.
+  State restore(std::int64_t sequence, OperationControl *,
+                const std::function<void(const std::filesystem::path &)> &);
   void copy_to(const std::filesystem::path &,
                OperationControl * = nullptr) const;
   static std::filesystem::path default_root();

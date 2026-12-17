@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+"""Installed entry point; no demonstration is created when opened from menus."""
+import os
+from pathlib import Path
+import sys
+
+binary_dir = Path(__file__).resolve().parent
+resources = (binary_dir / @INDE_RESOURCES_RELATIVE_PY@).resolve()
+sys.path.insert(0, str(resources))
+from ambiente import native_environment
+
+config = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
+profile = config / 'inde'
+if sys.argv[1:] != ['--verificar-servicos']:
+    profile.mkdir(parents=True, exist_ok=True)
+binary = binary_dir / 'inde-especial'
+os.execve(binary, [str(binary), *sys.argv[1:]], native_environment(profile, resources))

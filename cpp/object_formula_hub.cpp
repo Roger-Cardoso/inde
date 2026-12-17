@@ -70,6 +70,12 @@ std::string compile(const V &m) {
     fields(m, {"kind", "cards"});
     return cards::compile(m.at("cards"));
   }
+  if(kind=="entity") {
+    fields(m,{"kind","title","variable","entity","alias"});
+    const auto variable=text(m.at("variable"),64),entity=text(m.at("entity"),64),alias=text(m.at("alias"),64);
+    if(!identifier(variable)||!g_uuid_string_is_valid(entity.c_str())||(!alias.empty()&&!g_uuid_string_is_valid(alias.c_str())))fail("formula_entity_identity");
+    return "# INDE-ENTITY-1 "+pilot::encode_json(m)+"\ndeclara "+variable+" = NOME("+cards::emit_operand(V(V::Object{{"kind","literal"},{"value",entity}}),"text")+"; "+cards::emit_operand(V(V::Object{{"kind","literal"},{"value",alias}}),"text")+")\nresultado "+variable;
+  }
   if (kind == "free") {
     const bool titled = m.as_object().contains("title");
     if (titled)
@@ -153,6 +159,12 @@ std::optional<V> recognize(const std::string &source) {
   if (const auto c = cards::recognize(source))
     return V(V::Object{{"kind", "condition"}, {"cards", *c}});
   try {
+    if(source.starts_with("# INDE-ENTITY-1 ")) {
+      const auto newline=source.find('\n');if(newline==source.npos)fail();
+      auto model=persistence::json::parse(source.substr(16,newline-16));
+      if(compile(model)!=source)fail();
+      return model;
+    }
     if (source.starts_with("# INDE-WRITTEN-1 ")) {
       const auto newline = source.find('\n');
       if (newline == source.npos)
@@ -270,7 +282,7 @@ void preserve_symbols(const std::string &source, const V &model) {
       return c.at("version").as_integer() == 1 ? "Entrada"
                                                : c.at("variable").as_string();
     }
-    if (m.at("kind").as_string() == "value")
+    if (m.at("kind").as_string() == "value" || m.at("kind").as_string() == "entity")
       return m.at("variable").as_string();
     return "";
   };

@@ -33,8 +33,8 @@ void ComicWorkspace::reset_history() {
   update_history_buttons();
 }
 void ComicWorkspace::update_history_buttons() {
-  undo_button_.set_sensitive(!undo_.empty() && !job_ && !file_);
-  redo_button_.set_sensitive(!redo_.empty() && !job_ && !file_);
+  undo_button_.set_sensitive(!undo_.empty() && !job_ && !file_ && !project_save_receipt_);
+  redo_button_.set_sensitive(!redo_.empty() && !job_ && !file_ && !project_save_receipt_);
 }
 void ComicWorkspace::checkpoint(const std::string &group) {
   if (binding_ || restoring_ || book_.id.empty())
@@ -57,7 +57,7 @@ void ComicWorkspace::checkpoint(const std::string &group) {
 }
 void ComicWorkspace::undo() {
   guard([&] {
-    if (undo_.empty() || job_ || file_ || composing_)
+    if (undo_.empty() || job_ || file_ || composing_ || project_save_receipt_)
       return;
     restoring_ = true;
     redo_.push_back(lightweight(book_));
@@ -80,7 +80,7 @@ void ComicWorkspace::undo() {
 }
 void ComicWorkspace::redo() {
   guard([&] {
-    if (redo_.empty() || job_ || file_ || composing_)
+    if (redo_.empty() || job_ || file_ || composing_ || project_save_receipt_)
       return;
     restoring_ = true;
     undo_.push_back(lightweight(book_));
@@ -102,6 +102,10 @@ void ComicWorkspace::redo() {
   });
 }
 bool ComicWorkspace::can_switch() {
+  if (project_save_receipt_) {
+    status_.set_text("Aguarde a confirmação do comic no Projeto.");
+    return false;
+  }
   if (composing_) {
     status_.set_text(
         "Confirme ou cancele a entrada de texto antes de trocar de espaço.");
@@ -114,14 +118,43 @@ bool ComicWorkspace::can_switch() {
   return true;
 }
 void ComicWorkspace::save_changes() {
-  if (job_ || file_ || composing_)
+  if (job_ || file_ || composing_ || project_save_receipt_)
     throw std::runtime_error(
         "Conclua a operação em Comic antes de salvar o Projeto");
   if (dirty_)
     save();
 }
+std::function<void()> ComicWorkspace::prepare_project_save() {
+  if (job_ || file_ || composing_ || project_save_receipt_)
+    throw std::runtime_error("Conclua a operação em Comic antes de salvar o Projeto");
+  if (!dirty_)
+    return {};
+  if (book_.removed || book_.id.empty())
+    throw std::runtime_error("Crie ou restaure um comic");
+  update(); // GTK values are captured only on their owning thread.
+  auto work = service_.prepare_save(book_, book_.revision);
+  auto receipt = std::make_shared<ProjectSaveReceipt>();
+  project_save_receipt_ = receipt;
+  update_history_buttons();
+  // No widget, UI service or callback crosses into the worker. The receipt is
+  // consumed only after ConfirmationTask has published completion and joined.
+  return [work = std::move(work), receipt] { receipt->saved = work(); };
+}
+void ComicWorkspace::finish_project_save() {
+  auto receipt = std::move(project_save_receipt_);
+  if (receipt && receipt->saved) {
+    book_ = std::move(*receipt->saved);
+    dirty_ = false;
+    saved_signature_ = signature();
+    sync_sources();
+    fill();
+    status_.set_text("Comic salvo na área de trabalho · revisão " +
+                     std::to_string(book_.revision));
+  }
+  update_history_buttons();
+}
 void ComicWorkspace::reset() {
-  if (job_ || file_ || composing_)
+  if (job_ || file_ || composing_ || project_save_receipt_)
     throw std::runtime_error("Operação da comic em andamento");
   book_ = {};
   project_id_.clear();

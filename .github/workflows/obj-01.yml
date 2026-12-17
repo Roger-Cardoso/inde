@@ -22,6 +22,12 @@ on:
       - tests/test_obj01_native.py
       - tests/test_obj01_planning_removal.py
       - tests/test_obj01_real_input.py
+      - tests/project_file_readback.py
+      - tests/test_sessao_nativa.py
+      - cpp/project_file*
+      - cpp/integrar_file_only.py
+      - cpp/integrar_project_file.py
+      - cpp/main_window_project*.cpp
       - tests/obj01_fluency_cases.py
       - tests/obj01_reordering_cases.py
       - tests/run_obj01_real_input.py
@@ -78,6 +84,12 @@ on:
       - tests/test_obj01_native.py
       - tests/test_obj01_planning_removal.py
       - tests/test_obj01_real_input.py
+      - tests/project_file_readback.py
+      - tests/test_sessao_nativa.py
+      - cpp/project_file*
+      - cpp/integrar_file_only.py
+      - cpp/integrar_project_file.py
+      - cpp/main_window_project*.cpp
       - tests/obj01_fluency_cases.py
       - tests/obj01_reordering_cases.py
       - tests/run_obj01_real_input.py
@@ -297,7 +309,7 @@ jobs:
       - name: Install native editor dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --yes build-essential cmake ninja-build pkg-config libgtkmm-4.0-dev libsqlite3-dev uuid-dev libicu-dev libhunspell-dev libenchant-2-2 hunspell-pt-br xauth xvfb libfontconfig-dev xfwm4 xdotool xclip dbus-x11 x11-xkb-utils
+          sudo apt-get install --yes build-essential cmake ninja-build pkg-config zip libgtkmm-4.0-dev libsoup-3.0-dev libsqlite3-dev uuid-dev libicu-dev libhunspell-dev libenchant-2-2 hunspell-pt-br xauth xvfb libfontconfig-dev xfwm4 xdotool xclip dbus-x11 x11-xkb-utils
       - name: Extract verified sources
         run: python3 verificar_base.py --integrado --extrair
       - name: Verify pinned C++ math sources and documented patch
@@ -305,7 +317,7 @@ jobs:
       - name: Configure actual INDE application
         run: cmake -S cpp -B build-nativo -G Ninja -DCMAKE_BUILD_TYPE=Release -DINDE_BUILD_CORE_TESTS=ON
       - name: Compile actual application and project-bound tests
-        run: cmake --build build-nativo --target inde inde_planning_removal_tests inde_native_insertion_tests inde_object_native_tests inde_object_text_projection_tests inde_native_math_tests inde_web_bridge inde_publication_tests --parallel 2
+        run: cmake --build build-nativo --target inde inde_project_file_cli inde_planning_removal_tests inde_native_insertion_tests inde_object_native_tests inde_object_text_projection_tests inde_native_math_tests inde_web_bridge inde_publication_tests --parallel 2
       - name: Verify native math input boundaries
         run: ctest --test-dir build-nativo -R "^(inde_native_math_tests|inde_planning_removal_tests|inde_native_insertion_tests)$" --output-on-failure
       - name: Verify project binding and actual GTK document workflow
@@ -318,7 +330,9 @@ jobs:
         env:
           GSK_RENDERER: cairo
           GTK_A11Y: none
-        run: xvfb-run -a python3 -m unittest discover -s tests -p test_obj01_planning_removal.py -v
+          INDE_REAL_INPUT_FULL_SUITE: "1"
+          INDE_REAL_INPUT_CASE: PlanningRemoval
+        run: python3 tests/run_obj01_real_input.py
       - name: Verify existing publication and refusal of unsupported composition
         run: python3 -m unittest discover -s tests -p test_sessao_nativa.py -v
       - name: Verify real keyboard and mouse from project creation through normal exit

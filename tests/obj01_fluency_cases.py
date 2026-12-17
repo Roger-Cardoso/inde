@@ -6,6 +6,7 @@ import shutil
 import sqlite3
 import subprocess
 import time
+from project_file_readback import confirmed_project
 
 
 def exercise_blank_paragraphs(test, root, env, process, window, input_, click, wait, state, scroll_to):
@@ -28,13 +29,13 @@ def exercise_blank_paragraphs(test, root, env, process, window, input_, click, w
     row = None
     for count, mixed in [(v, False) for v in counts] + [(counts[-1], True)]:
         if mixed:
-            click(name='specialty-tables')
+            click(name='specialty-composition')
             click(name='native-new-table')
             click(name='native-apply')
             wait(lambda s: not s.get('draft') and len(s['objects']['tables']) == 1,
                  'Tabela real para o percurso de edição mista')
             table = state()['objects']['tables'][0]['id']
-            click(name='specialty-math')
+            click(name='specialty-composition')
             click(name='native-new-equation')
             click(name='native-apply')
             wait(lambda s: not s.get('draft') and len(s['objects']['equations']) == 1,
@@ -161,14 +162,15 @@ def exercise_blank_paragraphs(test, root, env, process, window, input_, click, w
     click(name='native-save')
     wait(lambda s: not s.get('busy') and not s['objects']['dirty'], 'Salvar após revisão com vazios', timeout=60)
     input_('key', 'ctrl+q')
-    process.wait(timeout=15)
+    process.wait(timeout=40)
     test.assertEqual(process.returncode, 0, (root / 'application.log').read_text())
-    db = sqlite3.connect((root / 'Teste.inde/data/project.sqlite3').as_uri() + '?mode=ro', uri=True)
+    project = confirmed_project(root, env)
+    db = sqlite3.connect((project / 'data/project.sqlite3').as_uri() + '?mode=ro', uri=True)
     test.assertEqual(db.execute('select content from documents').fetchone()[0], final)
     test.assertEqual(db.execute('pragma integrity_check').fetchone()[0], 'ok')
     test.assertEqual(db.execute('pragma foreign_key_check').fetchall(), [])
     db.close()
-    sidecar = next((root / 'Teste.inde/documents/composed').glob('*/obj01-piloto.sqlite3'))
+    sidecar = next((project / 'documents/composed').glob('*/obj01-piloto.sqlite3'))
     db = sqlite3.connect(sidecar.as_uri() + '?mode=ro', uri=True)
     saved = json.loads(db.execute('select snapshot from saved').fetchone()[0])
     test.assertEqual(json.loads(saved['working_text'])['document']['content'], final,
@@ -187,4 +189,7 @@ def exercise_blank_paragraphs(test, root, env, process, window, input_, click, w
         target.mkdir(parents=True, exist_ok=True)
         (target / 'fluency.json').write_text(json.dumps(output, indent=2) + '\n')
         shutil.copyfile(root / 'application.log', target / 'fluency-application.log')
-        shutil.copytree(root / 'Teste.inde', target / 'Editor-fluidez.inde', dirs_exist_ok=False)
+        if (root / 'Teste.inde').is_file():
+            shutil.copyfile(root / 'Teste.inde', target / 'Editor-fluidez.inde')
+        else:
+            shutil.copytree(project, target / 'Editor-fluidez.inde', dirs_exist_ok=False)

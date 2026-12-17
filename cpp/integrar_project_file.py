@@ -6,15 +6,15 @@ def expand(name, text):
         text=text.replace(old,new)
     if name=='include/inde/ui/main_window.hpp':
         replace('  friend struct ComicWorkspaceProbe;', '  friend struct ComicWorkspaceProbe;\n  friend struct ProjectFileTaskProbe;')
-        replace('#include "publication_service.hpp"','#include "publication_service.hpp"\nnamespace inde::project_file { class FileSession; class ConfirmationTask; class OperationControl; class Preparation; enum class RecoveryChoice; struct ConfirmationResult; struct Revision; }')
+        replace('#include "publication_service.hpp"','#include "publication_service.hpp"\nnamespace inde::project_file { class FileSession; class ConfirmationTask; class OperationControl; class Preparation; enum class RecoveryChoice; struct ConfirmationResult; struct Revision; struct MetadataReceipt; }')
         replace('  void open_project();','''  void open_project();
   void choose_project_file(bool create);
   void open_project_file_at(const std::filesystem::path &, project_file::RecoveryChoice);
   void flush_project_file();
   void create_project_file_at(const std::filesystem::path &);
   void copy_project_file_to(const std::filesystem::path &, bool);
-  void adopt_project_file(std::unique_ptr<project_file::FileSession>);
-  void rebind_project_file();
+  void adopt_project_file(std::unique_ptr<project_file::FileSession>, application::PreparedProjectOpen &&);
+  void rebind_project_file(application::PreparedProjectOpen &&);
   void project_file_open_failed(const std::filesystem::path &, std::exception_ptr);
   void present_file_history(std::vector<project_file::Revision>);
   void start_file_operation(const std::string &,
@@ -34,6 +34,8 @@ def expand(name, text):
   void queue_file_confirmation_exit();
   bool poll_file_confirmation();
   void stop_file_confirmation();
+  std::map<std::string, std::string> capture_context_preferences();
+  void finish_file_metadata();
   void file_confirmation_failed(std::exception_ptr, bool);''')
         replace('  application::ProjectService service_;','''  application::ProjectService service_;
   std::unique_ptr<project_file::FileSession> project_file_;
@@ -43,6 +45,8 @@ def expand(name, text):
   std::function<void()> file_task_next_;
   std::function<void(const project_file::ConfirmationResult &)> file_task_done_;
   std::shared_ptr<project_file::Preparation> file_preparation_;
+  std::shared_ptr<project_file::MetadataReceipt> file_metadata_receipt_;
+  std::string file_metadata_warning_;
   std::function<std::int64_t(project_file::OperationControl &)> file_prepared_work_;
   bool file_native_started_{}, file_stamp_native_{}, file_finish_announced_{};
   std::string file_task_title_{"Salvando projeto"};
@@ -55,12 +59,19 @@ def expand(name, text):
   Gtk::Button file_task_cancel_{"Cancelar salvamento"};
   Gtk::Button file_task_exit_button_{"Sair após salvar"};''')
     elif name=='include/inde/ui/writing_workspace.hpp':
+        replace('namespace inde::ui {', 'namespace inde::project_file { class OperationControl; struct RecoveryReceipt; }\nnamespace inde::ui {')
         replace('  void flush_changes();','''  void flush_changes();
   bool poll_project_flush();
+  std::function<void(project_file::OperationControl &)> prepare_project_recovery();
   std::function<void()> prepare_project_objects();
   void finish_project_flush();''')
-        replace('  application::DocumentSaveCoordinator save_worker_;','  application::DocumentSaveCoordinator save_worker_;\n  unsigned file_flush_stage_{};')
+        replace('  application::DocumentSaveCoordinator save_worker_;','  application::DocumentSaveCoordinator save_worker_;\n  unsigned file_flush_stage_{};\n  std::shared_ptr<project_file::RecoveryReceipt> file_recovery_receipt_;')
     elif name=='src/ui/main_window.cpp':
+        replace('void MainWindow::remember_context() {', 'void MainWindow::remember_context() {\n  if(file_task_ || file_barrier_ready_)return;')
+        replace('''    UiPreferences values{{"workspace",std::string(workspace_name(workspace_shell_.current()))}};
+    if(!pending_views_.contains("writing"))values.emplace("document",writing_workspace_.current_document_id());
+    const auto data=serialize_view(capture_context());(void)parse_view_state(data);
+    values.emplace("context-v1",data);''', '    const auto values=capture_context_preferences();')
         replace('if(service_.current() && !modal_host_.has_dialog())remember_context();','if(service_.current() && !file_task_ && !modal_host_.has_dialog())remember_context();')
         replace('  setup_keyboard();','  setup_keyboard();\n  setup_file_confirmation();')
         replace('header_.set_sensitive(!active);','header_.set_sensitive(!active && !file_task_);')
@@ -91,7 +102,7 @@ def expand(name, text):
         replace('''      writing_workspace_.flush_changes();
       remember_context();
       const auto file = dialog->get_file();''','''      if(!project_file_)writing_workspace_.flush_changes();
-      remember_context();
+      if(!project_file_)remember_context();
       const auto file = dialog->get_file();''')
         replace('''      service_.create(path, name.empty() ? "Novo projeto" : name);
       comic_workspace_.reset();
@@ -130,4 +141,5 @@ def expand(name, text):
             '  action("copy-project-file", "Salvar cópia em arquivo único…", "Projeto", "<Control><Alt>s", project);']))
     elif name=='src/main.cpp':
         replace('    std::optional<std::filesystem::path> initial_project;', '    if(argc==4 && std::string(argv[1])=="--arquivo-usabilidade")return run_object_usage_probe(application,argv[2],argv[3],true);\n    std::optional<std::filesystem::path> initial_project;')
-    return text
+    from integrar_file_only import expand as file_only
+    return file_only(name, text)

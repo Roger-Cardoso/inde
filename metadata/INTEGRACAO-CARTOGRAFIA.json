@@ -1,0 +1,202 @@
+{
+  "cpp/cartography/advanced_workspace.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/advanced_workspace.cpp",
+    "sha256_origem": "bdba93d0767880ff4a609fa7d8bfdcf62d9c195654014060eefc56bff15523d0"
+  },
+  "cpp/cartography/authored_terrain.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/authored_terrain.cpp",
+    "sha256_origem": "4420aed89544a3a4df43a7c90291bc7b2d2cc40b1ea371185eff265131c4055b"
+  },
+  "cpp/cartography/authored_terrain.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/authored_terrain.hpp",
+    "sha256_origem": "e12ca83fdbcf44a262aaaa2147a7d221e5ded10891dc56b98662ec59773b7189"
+  },
+  "cpp/cartography/compositor.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/compositor.cpp",
+    "sha256_origem": "bcd203789a01484ad8c0a35aee7a9edbad4f57dde088cb52f81ea0207c03a88d"
+  },
+  "cpp/cartography/compositor.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/compositor.hpp",
+    "sha256_origem": "deee0090749b17f06c91b1ecd857b81bba1d72b4587012ff95c96dfe09ff565e"
+  },
+  "cpp/cartography/earth_reference.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/earth_reference.cpp",
+    "sha256_origem": "520de07e1caf97b489aa69dab13a37a6869fec26d887907e50a9b5bc6fbe0d34"
+  },
+  "cpp/cartography/earth_reference.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/earth_reference.hpp",
+    "sha256_origem": "f00079f66bcc609589acef9185e30aa27921a4cb92dd2b2f68e9b581d9ad2e41"
+  },
+  "cpp/cartography/ecology.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/ecology.cpp",
+    "sha256_origem": "658c793d6232137810c9a974257ff8a5e391b5566bc5794aa077867f2f00fbec"
+  },
+  "cpp/cartography/ecology.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/ecology.hpp",
+    "sha256_origem": "6f91c4452ff077ba856ffcb664840fcfcfa5f5c68a06dce59f404082cd1f97c2"
+  },
+  "cpp/cartography/ecology_editor.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/ecology_editor.cpp",
+    "sha256_origem": "4d63f4ff5fc30a63293d08cf587738711104f5a5c2b640bc1b643a74422e95a5"
+  },
+  "cpp/cartography/ecology_store.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/ecology_store.cpp",
+    "sha256_origem": "21132b0fe388e9e27d1c404e8d3d8bf7bff44ac5a4c766903245ad81e0de022a"
+  },
+  "cpp/cartography/ecology_store.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/ecology_store.hpp",
+    "sha256_origem": "71260c984f7882009b0714f18edd90887e30781634884b46d42c7ae8c96a5d66"
+  },
+  "cpp/cartography/feature_atlas.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/feature_atlas.cpp",
+    "sha256_origem": "15163c0d0bbf69ed0e9fba9bdcb132207068a4b2e137473f17dbd33d50fdbb0c"
+  },
+  "cpp/cartography/feature_atlas.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/feature_atlas.hpp",
+    "sha256_origem": "7dd6bf768ad33e9d5cd84601d2abdc42e4fc4132650ddbde05c3cbb36654e7fa"
+  },
+  "cpp/cartography/geometry_reads.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/geometry_reads.cpp",
+    "sha256_origem": "6320a3b5abdd5dc901f5c93bc1cf1206fb26cf9c98ea334730715163847bc14c"
+  },
+  "cpp/cartography/geometry_reads.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/geometry_reads.hpp",
+    "sha256_origem": "350da5006d598595b78fef3bfa3c91c5975de4360eaeaebee45ba56dc8a7c24d"
+  },
+  "cpp/cartography/hydro_shapes.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/hydro_shapes.cpp",
+    "sha256_origem": "9711f7dc50b4b59d002b98e450c1f710129742575f01fc86cdc2fffa628c604f"
+  },
+  "cpp/cartography/hydro_shapes.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/hydro_shapes.hpp",
+    "sha256_origem": "1c9c4b03e7e7c9312f85f783fe3c0e60fc9a4d8233f793a5cebb9d0b08c262cb"
+  },
+  "cpp/cartography/hydrology.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/hydrology.cpp",
+    "sha256_origem": "8babdbe4cd473e89947afd59436745966a11f32ab2dc6f291bf360da77300e58"
+  },
+  "cpp/cartography/hydrology.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/hydrology.hpp",
+    "sha256_origem": "9f4ddd2c7a69b133caf1f46ef23fdf0799dc28908e6575af554615aeebee9bbc"
+  },
+  "cpp/cartography/hydrology_store.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/hydrology_store.cpp",
+    "sha256_origem": "27337a9668ea27aacc40e27856c8f1062c78b55c6d21267a43a9359cb264f35f"
+  },
+  "cpp/cartography/hydrology_store.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/hydrology_store.hpp",
+    "sha256_origem": "18195d5366e5cada585332bce1046ed906796922868e3238756b6ea6f5c7db2c"
+  },
+  "cpp/cartography/landscape.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/landscape.cpp",
+    "sha256_origem": "bcbc784587e10861e6f6ccfdec61c9a3eda869bb80c9983bb08cf492aa7c1201"
+  },
+  "cpp/cartography/landscape.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/landscape.hpp",
+    "sha256_origem": "a8f650b400c99de67a8a0e16fc86ee30461b127fd7afcae6b66f043ee407d89b"
+  },
+  "cpp/cartography/procedural.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/procedural.cpp",
+    "sha256_origem": "bf8186f5c6b7a17606b588bfb15bb58b9da37bb0502dc3f6ef6dc3dcf688dca7"
+  },
+  "cpp/cartography/procedural.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/procedural.hpp",
+    "sha256_origem": "d7ea13ab205ed22dae6133f56b9dce75e4d3a892b0260cc54729d999125e466d"
+  },
+  "cpp/cartography/procedural_store.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/procedural_store.cpp",
+    "sha256_origem": "a14ecb37196a0e04532cc573006029eeae1efd4f0ff8dbdaa99eecad693d9cd3"
+  },
+  "cpp/cartography/procedural_store.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/procedural_store.hpp",
+    "sha256_origem": "fcf05e1e048675e849bc75b902596f1ad94c123eb1d98b3d789dfb367765806e"
+  },
+  "cpp/cartography/real_provider.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/real_provider.cpp",
+    "sha256_origem": "4ae8b7d4fa9053f7e9174963677c2b98ef8bc32123d76642dd94440b58ab6bb7"
+  },
+  "cpp/cartography/real_provider.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/real_provider.hpp",
+    "sha256_origem": "e097ec4b0d9c463a71b625878c225d368628fc1081a5d2cd59d2e3f1238c42da"
+  },
+  "cpp/cartography/river_profile.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/river_profile.cpp",
+    "sha256_origem": "3b13db2fb9de2274de208a88ee605b8109caeffae490d8896c0145d2c6b7b353"
+  },
+  "cpp/cartography/river_profile.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/river_profile.hpp",
+    "sha256_origem": "d564e70acf584c7e2cacbd73539980c01826c9dd865bfc221fa3bbb82ec8fcbf"
+  },
+  "cpp/cartography/unified_model.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/unified_model.cpp",
+    "sha256_origem": "eaed8388a6da22ec2d0f8a8a3f0fca9b7e704ddd0e9c25a517bf03bb150e82d1"
+  },
+  "cpp/cartography/unified_model.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/unified_model.hpp",
+    "sha256_origem": "408219c0b8d509415c769fae0be5b2874590fb0cccc6c5a1c8d2d54047792351"
+  },
+  "cpp/cartography/unified_workspace.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/unified_workspace.cpp",
+    "sha256_origem": "d688fca62901b21234430c9b9e91410dec7064229c4eac751d01d159fff852fa"
+  },
+  "cpp/cartography/unified_workspace.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/unified_workspace.hpp",
+    "sha256_origem": "eaa82a427899aa23b0591cb825efc22b0f14d36f7a20045ddec257f9b5e7aac2"
+  },
+  "cpp/cartography/vector_atlas.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/vector_atlas.cpp",
+    "sha256_origem": "8206558a6029a05d3b34c6feb087f1c54ba4445f0d6cdb074e1d3554788e56c5"
+  },
+  "cpp/cartography/vector_atlas.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/vector_atlas.hpp",
+    "sha256_origem": "1ff182e8381466f9004ecbb423696650f99d503a62f73f6e4521f256abbb4aa7"
+  },
+  "cpp/cartography/workspace_layout.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/workspace_layout.cpp",
+    "sha256_origem": "7144461098d9b81cd63eb7158e293c1a04237eaef9ac627561ab47d2c79bba72"
+  },
+  "cpp/cartography/biome_catalog.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/biome_catalog.hpp",
+    "sha256_origem": "1d4387b0d3ee41332e76fec9da861b8fbcf85a5918db0a628f472f3607eb1eed"
+  },
+  "cpp/cartography/map_themes.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/src/map_themes.hpp",
+    "sha256_origem": "b20189208869f280c666d1e885a8d0b361114f1d4243e61e90be1cfd1f77910c"
+  },
+  "recursos/cartografia-referencia/catalogo.json": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/web/catalogo.json",
+    "sha256_origem": "dec86db7f9212b2ee3dcf1b883a889cf60ff977099bdba140c026f712e57dad1"
+  },
+  "recursos/cartografia-referencia/viewer.html": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/web/viewer.html",
+    "sha256_origem": "cdb7cec6bfbd7600e5156bafed171451d2ebaf6e1117afd1045e22b16756142f"
+  },
+  "recursos/cartografia-referencia/viewer.js": {
+    "origem": "UniLit/laboratorio/inde-cartografia-rios/web/viewer.js",
+    "sha256_origem": "188d83a19f87679bc6c6754fc4fa08a993481f2c7b62a01927d76a0d739876be"
+  },
+  "cpp/cartography/regional_model.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-regional/src/regional_model.cpp",
+    "sha256_origem": "7932ef21572539489da1dbd85de7f06b9611ba500335002bda33f08ec2343a18"
+  },
+  "cpp/cartography/regional_model.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-regional/src/regional_model.hpp",
+    "sha256_origem": "c7a5f37929f6c331129138328cc602ae607fd591a38bca50f7b7242e05d2190f"
+  },
+  "cpp/cartography/regional_render.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-regional/src/regional_render.cpp",
+    "sha256_origem": "0b67174f45ead3da04531a798df387cf128e855ffc2bb3e3dd39a175995481ec"
+  },
+  "cpp/cartography/regional_render.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-regional/src/regional_render.hpp",
+    "sha256_origem": "fc8480b13d6e145d42f2ce284bf9aefbd60f074d18a9c2499643249bf1ee2af9"
+  },
+  "cpp/cartography/regional_workspace.cpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-regional/src/regional_workspace.cpp",
+    "sha256_origem": "4dffbfd6f56f2f941e4742029a9fdf93295889d2322ef3a326a3874a8a42c514"
+  },
+  "cpp/cartography/regional_workspace.hpp": {
+    "origem": "UniLit/laboratorio/inde-cartografia-regional/src/regional_workspace.hpp",
+    "sha256_origem": "60afd388c922ebaae0a61b8027a69d446413321877dda337e0450539085a2a21"
+  }
+}

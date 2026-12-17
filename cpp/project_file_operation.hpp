@@ -4,7 +4,11 @@
 namespace inde::project_file {
 enum class OperationPhase {
   Preparing,
+  Metadata,
+  Recovery,
+  Comic,
   Objects,
+  LoadingProject,
   Reading,
   Checking,
   Writing,

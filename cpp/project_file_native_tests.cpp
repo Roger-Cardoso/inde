@@ -11,12 +11,35 @@
 #include <fstream>
 #include <glib.h>
 #include <iostream>
+#include <locale>
 #include <locale.h>
 using namespace inde;
 using namespace project_file;
 using V = persistence::json::Value;
 using Session = objects::pilot::Session;
 namespace fs = std::filesystem;
+namespace {
+struct GroupedNumbers : std::numpunct<char> {
+  char do_decimal_point() const override { return ','; }
+  char do_thousands_sep() const override { return '.'; }
+  std::string do_grouping() const override { return "\3"; }
+};
+
+std::string json_with_localized_numbers() {
+  const auto original = std::locale();
+  std::locale::global(std::locale(original, new GroupedNumbers));
+  try {
+    const auto result = persistence::json::serialize(
+        V::Array{std::int64_t{6291460}, 1234.5}, false);
+    std::locale::global(original);
+    return result;
+  } catch (...) {
+    std::locale::global(original);
+    throw;
+  }
+}
+} // namespace
+
 void check(bool yes, const char *what) {
   if (!yes)
     throw std::runtime_error(what);
@@ -51,6 +74,8 @@ int main(int argc, char **argv) {
   try {
     check(!fs::exists(root), "Synthetic root must be new");
     fs::create_directories(root);
+    check(json_with_localized_numbers() == "[6291460,1234.5]\n",
+          "Native JSON output grouped digits or localized the decimal point");
     const auto numeric=newlocale(LC_NUMERIC_MASK,"pt_BR.UTF-8",nullptr);
     if(numeric) {
       const auto previous=uselocale(numeric);

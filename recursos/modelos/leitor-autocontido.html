@@ -1,0 +1,2496 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Biblioteca de Leitura</title>
+  <style>
+    :root {
+      --bg: #f5f3ef;
+      --panel: rgba(255,255,255,.78);
+      --panel-solid: #fbfaf7;
+      --reader: #fffdf9;
+      --text: #242321;
+      --muted: #77736d;
+      --line: rgba(36,35,33,.11);
+      --accent: #57534e;
+      --accent-strong: #292524;
+      --accent-soft: #ebe7df;
+      --shadow: 0 18px 55px rgba(34,30,24,.11);
+      --shadow-soft: 0 8px 24px rgba(34,30,24,.08);
+      --reader-width: 780px;
+      --reader-font-size: 19px;
+      --reader-line-height: 1.82;
+      --ui-radius: 18px;
+      --sidebar-width: 340px;
+      --topbar-height: 64px;
+    }
+
+    html[data-theme="sepia"] {
+      --bg: #e9e1d1;
+      --panel: rgba(247,239,222,.84);
+      --panel-solid: #f3ead9;
+      --reader: #f8efdd;
+      --text: #3d3428;
+      --muted: #817463;
+      --line: rgba(74,61,43,.14);
+      --accent: #756449;
+      --accent-strong: #4d402f;
+      --accent-soft: #e2d5bd;
+      --shadow: 0 18px 55px rgba(65,48,28,.12);
+      --shadow-soft: 0 8px 24px rgba(65,48,28,.09);
+    }
+
+    html[data-theme="dark"] {
+      --bg: #171717;
+      --panel: rgba(30,30,30,.84);
+      --panel-solid: #202020;
+      --reader: #1c1c1c;
+      --text: #e8e5df;
+      --muted: #a39e96;
+      --line: rgba(255,255,255,.09);
+      --accent: #c9c3b9;
+      --accent-strong: #f1eee9;
+      --accent-soft: #2b2a28;
+      --shadow: 0 18px 55px rgba(0,0,0,.28);
+      --shadow-soft: 0 8px 24px rgba(0,0,0,.22);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      -webkit-user-select: none;
+      -ms-user-select: none;
+      user-select: none;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(148,141,132,.10), transparent 28rem),
+        radial-gradient(circle at 100% 20%, rgba(130,120,108,.08), transparent 30rem),
+        var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      transition: background .25s ease, color .25s ease;
+    }
+
+    button, input, select { font: inherit; }
+    button, select { color: inherit; }
+    button { cursor: pointer; }
+    input, textarea, .pix-copy-value {
+      -webkit-user-select: text;
+      -ms-user-select: text;
+      user-select: text;
+    }
+
+    .app-shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    }
+
+    .sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 30;
+      width: var(--sidebar-width);
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--line);
+      background: var(--panel);
+      backdrop-filter: blur(24px) saturate(1.15);
+      -webkit-backdrop-filter: blur(24px) saturate(1.15);
+    }
+
+    .sidebar-head {
+      padding: 22px 20px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .brand-mark {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: var(--accent-strong);
+      color: var(--reader);
+      box-shadow: var(--shadow-soft);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 20px;
+    }
+
+    .brand-copy { min-width: 0; }
+    .brand-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 750;
+      letter-spacing: .045em;
+      text-transform: uppercase;
+    }
+    .brand-subtitle {
+      margin: 3px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .search {
+      position: relative;
+    }
+    .search input {
+      width: 100%;
+      height: 42px;
+      padding: 0 42px 0 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      outline: none;
+      background: color-mix(in srgb, var(--reader) 82%, transparent);
+      color: var(--text);
+      transition: border .2s ease, box-shadow .2s ease;
+    }
+    .search input:focus {
+      border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+    }
+    .search-kbd {
+      position: absolute;
+      top: 50%;
+      right: 10px;
+      transform: translateY(-50%);
+      padding: 2px 6px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      color: var(--muted);
+      font-size: 10px;
+      background: var(--panel-solid);
+    }
+
+    .sidebar-body {
+      min-height: 0;
+      flex: 1;
+      overflow: auto;
+      overscroll-behavior: contain;
+      padding: 16px 12px 24px;
+    }
+
+    .sidebar-support {
+      flex: 0 0 auto;
+      padding: 12px;
+      border-top: 1px solid var(--line);
+    }
+    .sidebar-support-button {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--reader) 72%, transparent);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 750;
+      text-align: left;
+    }
+    .sidebar-support-button:hover { background: var(--accent-soft); }
+
+    .collection-group {
+      margin: 4px 0 22px;
+    }
+
+    .collection-heading {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px 10px;
+      color: var(--accent-strong);
+      font-size: 11px;
+      font-weight: 850;
+      letter-spacing: .085em;
+      text-transform: uppercase;
+    }
+
+    .collection-heading small {
+      flex: 0 0 auto;
+      color: var(--muted);
+      font-size: 9px;
+      font-weight: 750;
+      letter-spacing: .04em;
+      text-transform: none;
+    }
+
+    .collection-direct-list {
+      padding: 0 8px 10px 12px;
+    }
+
+    .collection-direct-list .chapter-button {
+      padding-left: 14px;
+    }
+
+    .arc-group {
+      margin: 8px 0 3px;
+      padding-top: 6px;
+      border-top: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+    }
+
+    .arc-title {
+      padding: 5px 10px 5px 2px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .045em;
+      line-height: 1.35;
+    }
+
+    .arc-group .chapter-button {
+      padding-left: 14px;
+    }
+
+    .volume-card {
+      overflow: hidden;
+      margin-bottom: 10px;
+      border: 1px solid transparent;
+      border-radius: 14px;
+      transition: background .2s ease, border .2s ease;
+    }
+    .volume-card.active {
+      border-color: var(--line);
+      background: color-mix(in srgb, var(--reader) 72%, transparent);
+    }
+
+    .volume-button {
+      width: 100%;
+      min-height: 58px;
+      padding: 9px 10px;
+      display: grid;
+      grid-template-columns: 38px minmax(0,1fr) auto;
+      align-items: center;
+      gap: 10px;
+      border: 0;
+      background: transparent;
+      text-align: left;
+      border-radius: 12px;
+    }
+    .volume-button:hover { background: var(--accent-soft); }
+
+    .volume-thumb {
+      width: 38px;
+      height: 48px;
+      object-fit: cover;
+      border-radius: 7px;
+      background: var(--accent-soft);
+      box-shadow: 0 3px 10px rgba(0,0,0,.12);
+    }
+    .volume-thumb.placeholder {
+      display: grid;
+      place-items: center;
+      font-family: Georgia, serif;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .volume-name {
+      display: block;
+      overflow: hidden;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .volume-count {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .chevron {
+      color: var(--muted);
+      transition: transform .2s ease;
+    }
+    .volume-card.active .chevron { transform: rotate(90deg); }
+
+    .chapter-list {
+      display: none;
+      padding: 0 8px 9px 58px;
+    }
+    .volume-card.active .chapter-list { display: block; }
+
+    .chapter-button {
+      width: 100%;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--muted);
+      text-align: left;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    .chapter-button:hover {
+      background: var(--accent-soft);
+      color: var(--text);
+    }
+    .chapter-button.active {
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+      font-weight: 700;
+    }
+
+    .no-results {
+      padding: 24px 14px;
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+
+    .main {
+      grid-column: 2;
+      min-width: 0;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      height: var(--topbar-height);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 18px;
+      border-bottom: 1px solid var(--line);
+      background: color-mix(in srgb, var(--bg) 78%, transparent);
+      backdrop-filter: blur(20px) saturate(1.2);
+      -webkit-backdrop-filter: blur(20px) saturate(1.2);
+    }
+
+    .progress-track {
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 2px;
+      background: transparent;
+    }
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      background: var(--accent-strong);
+      transition: width .08s linear;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      display: inline-grid;
+      place-items: center;
+      flex: 0 0 auto;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--panel-solid) 78%, transparent);
+      color: var(--text);
+    }
+    .icon-btn:hover { background: var(--accent-soft); }
+    .icon-btn:disabled { opacity: .35; cursor: default; }
+
+    .menu-btn { display: none; }
+
+    .selectors {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      gap: 8px;
+    }
+
+    .select-wrap {
+      min-width: 0;
+      position: relative;
+      flex: 1;
+    }
+    .select-wrap:first-child { max-width: 280px; }
+
+    .select-wrap select {
+      width: 100%;
+      height: 40px;
+      padding: 0 34px 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      outline: none;
+      appearance: none;
+      background: color-mix(in srgb, var(--panel-solid) 78%, transparent);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 650;
+      text-overflow: ellipsis;
+    }
+    .select-wrap::after {
+      content: "⌄";
+      position: absolute;
+      top: 50%;
+      right: 12px;
+      transform: translateY(-58%);
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .reader-shell {
+      width: min(100%, calc(var(--reader-width) + 92px));
+      margin: 0 auto;
+      padding: clamp(34px, 7vw, 76px) 46px 90px;
+    }
+
+    .chapter-head {
+      margin-bottom: 42px;
+    }
+    .chapter-kicker {
+      margin-bottom: 12px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 750;
+      letter-spacing: .11em;
+      text-transform: uppercase;
+    }
+    .chapter-title {
+      margin: 0;
+      color: var(--accent-strong);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(34px, 5.1vw, 58px);
+      font-weight: 500;
+      line-height: 1.08;
+      letter-spacing: -.03em;
+      text-wrap: balance;
+    }
+    .chapter-rule {
+      width: 52px;
+      height: 2px;
+      margin-top: 26px;
+      background: var(--accent-strong);
+      opacity: .65;
+    }
+
+    .reader {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: var(--reader-font-size);
+      line-height: var(--reader-line-height);
+      letter-spacing: .006em;
+      color: var(--text);
+      text-rendering: optimizeLegibility;
+    }
+    .reader p {
+      margin: 0 0 1.22em;
+      text-wrap: pretty;
+    }
+    .reader p + p {
+      text-indent: 1.35em;
+    }
+    .reader p.break + p,
+    .reader p:first-child {
+      text-indent: 0;
+    }
+    .reader .scene-break {
+      margin: 2.1em 0;
+      color: var(--muted);
+      text-align: center;
+      letter-spacing: .45em;
+      text-indent: 0;
+    }
+
+    [hidden] { display: none !important; }
+
+    .reader-empty {
+      min-height: calc(100vh - var(--topbar-height) - 120px);
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      text-align: center;
+    }
+    .reader-empty strong {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--text);
+      font-family: Georgia, serif;
+      font-size: 28px;
+      font-weight: 500;
+    }
+
+    .chapter-nav-bottom {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 68px;
+      padding-top: 24px;
+      border-top: 1px solid var(--line);
+    }
+    .nav-card {
+      min-height: 74px;
+      padding: 14px 16px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--panel-solid) 76%, transparent);
+      color: var(--text);
+      text-align: left;
+    }
+    .nav-card.next { text-align: right; }
+    .nav-card:hover:not(:disabled) { background: var(--accent-soft); }
+    .nav-card:disabled { opacity: .35; cursor: default; }
+    .nav-label {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .nav-title {
+      display: block;
+      overflow: hidden;
+      font-size: 12px;
+      font-weight: 700;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .volume-support-card {
+      margin: 64px 0 8px;
+      padding: clamp(24px, 5vw, 38px);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: color-mix(in srgb, var(--accent-soft) 48%, var(--reader));
+      text-align: center;
+    }
+    .volume-support-card h2,
+    .support-dialog h2 {
+      margin: 0 0 10px;
+      color: var(--accent-strong);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(24px, 4vw, 34px);
+      font-weight: 500;
+    }
+    .volume-support-card p,
+    .support-dialog p {
+      margin: 0 auto 20px;
+      max-width: 48ch;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .support-qr {
+      width: min(220px, 70vw);
+      aspect-ratio: 1;
+      display: block;
+      margin: 0 auto 18px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: #fff;
+      object-fit: contain;
+    }
+    .pix-label {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 850;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .pix-copy-row {
+      max-width: 520px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      margin: 0 auto;
+    }
+    .pix-copy-value {
+      min-width: 0;
+      height: 42px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      outline: none;
+      background: var(--reader);
+      color: var(--text);
+      font: 12px/1.3 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    .pix-copy-button {
+      min-height: 42px;
+      padding: 0 16px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--accent-strong);
+      color: var(--reader);
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .pix-copy-status {
+      min-height: 18px;
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .support-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgba(0,0,0,.52);
+      backdrop-filter: blur(5px);
+    }
+    body.support-open { overflow: hidden; }
+    .support-dialog {
+      position: relative;
+      width: min(600px, 100%);
+      max-height: min(760px, calc(100vh - 40px));
+      overflow: auto;
+      padding: clamp(28px, 5vw, 48px);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: var(--panel-solid);
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+    .support-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 36px;
+      height: 36px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 22px;
+    }
+    .support-close:hover { background: var(--accent-soft); color: var(--text); }
+
+    .appearance {
+      position: fixed;
+      z-index: 50;
+      top: 70px;
+      right: 18px;
+      width: 260px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--panel-solid);
+      box-shadow: var(--shadow);
+      transform-origin: top right;
+    }
+    .appearance[hidden] { display: none; }
+    .appearance-title {
+      margin: 0 0 14px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+    }
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .segmented {
+      display: flex;
+      padding: 3px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--bg);
+    }
+    .segmented button {
+      min-width: 34px;
+      height: 30px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text);
+    }
+    .segmented button:hover { background: var(--accent-soft); }
+
+    .scrim {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: none;
+      background: rgba(0,0,0,.34);
+      backdrop-filter: blur(3px);
+    }
+
+    .loading {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: grid;
+      place-items: center;
+      background: var(--bg);
+      transition: opacity .25s ease, visibility .25s ease;
+    }
+    .loading.hide { opacity: 0; visibility: hidden; }
+    .loading-inner {
+      display: grid;
+      place-items: center;
+      gap: 14px;
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .spinner {
+      width: 34px;
+      height: 34px;
+      border: 2px solid var(--line);
+      border-top-color: var(--accent-strong);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 920px) {
+      :root { --sidebar-width: min(86vw, 360px); }
+      .app-shell { display: block; }
+      .main { grid-column: auto; }
+      .sidebar {
+        transform: translateX(-102%);
+        transition: transform .25s ease;
+        box-shadow: var(--shadow);
+      }
+      body.nav-open .sidebar { transform: translateX(0); }
+      body.nav-open .scrim { display: block; }
+      .menu-btn { display: inline-grid; }
+      .reader-shell { padding-inline: clamp(24px, 6vw, 46px); }
+    }
+
+    @media (max-width: 680px) {
+      .topbar { padding-inline: 10px; gap: 6px; }
+      .selectors { gap: 6px; }
+      .select-wrap:first-child { max-width: none; }
+      .select-wrap select { font-size: 11px; padding-left: 9px; }
+      .toolbar-group .hide-mobile { display: none; }
+      .reader-shell {
+        padding: 36px 22px 70px;
+      }
+      .chapter-head { margin-bottom: 30px; }
+      .reader { font-size: min(var(--reader-font-size), 20px); }
+      .chapter-nav-bottom { grid-template-columns: 1fr; }
+      .nav-card.next { text-align: left; }
+      .appearance { right: 10px; left: 10px; width: auto; }
+      .pix-copy-row { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 470px) {
+      .selectors .select-wrap:first-child { display: none; }
+      .reader-shell { padding-inline: 18px; }
+      .chapter-title { font-size: 36px; }
+      .glossary-popover { left: 16px; right: 16px; bottom: 16px; width: auto; }
+    }
+
+    @media print {
+      .sidebar, .topbar, .chapter-nav-bottom, .appearance, .scrim, .support-modal, .volume-support-card { display: none !important; }
+      .main { display: block; }
+      .reader-shell { width: 100%; max-width: none; padding: 0; }
+      body { background: #fff; color: #000; }
+    }
+
+
+    /* ================================================================
+       Experiência de leitura avançada: personalização e acessibilidade
+       ================================================================ */
+    :root {
+      --reader-font-family: Georgia, "Times New Roman", serif;
+      --reader-letter-spacing: .006em;
+      --reader-paragraph-gap: 1.22em;
+      --reader-text-align: left;
+      --reader-indent: 1.35em;
+      --surface-radius: 24px;
+      --focus-ring: #5b7cfa;
+    }
+
+    html[data-theme="paper"] {
+      --bg: #f3efe7;
+      --panel: rgba(250,247,241,.84);
+      --panel-solid: #faf7f1;
+      --reader: #fffdf8;
+      --text: #28231d;
+      --muted: #786f64;
+      --line: rgba(68,55,40,.12);
+      --accent: #725b43;
+      --accent-strong: #3f3226;
+      --accent-soft: #ece2d4;
+      --shadow: 0 24px 70px rgba(67,50,31,.11);
+      --shadow-soft: 0 8px 28px rgba(67,50,31,.08);
+    }
+
+    html[data-theme="night"] {
+      --bg: #090d12;
+      --panel: rgba(14,20,27,.88);
+      --panel-solid: #111821;
+      --reader: #0d131a;
+      --text: #dce5ee;
+      --muted: #8797a8;
+      --line: rgba(190,210,230,.11);
+      --accent: #9bbfe8;
+      --accent-strong: #d4e6f8;
+      --accent-soft: #17283a;
+      --shadow: 0 24px 72px rgba(0,0,0,.34);
+      --shadow-soft: 0 9px 28px rgba(0,0,0,.28);
+    }
+
+    html[data-theme="contrast"] {
+      --bg: #000;
+      --panel: #000;
+      --panel-solid: #070707;
+      --reader: #000;
+      --text: #fff;
+      --muted: #ddd;
+      --line: #fff;
+      --accent: #ffe66d;
+      --accent-strong: #fff;
+      --accent-soft: #252000;
+      --shadow: none;
+      --shadow-soft: none;
+      --focus-ring: #00e5ff;
+    }
+
+    html[data-font="literary"] { --reader-font-family: Georgia, "Times New Roman", serif; }
+    html[data-font="classic"] { --reader-font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; }
+    html[data-font="modern"] { --reader-font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    html[data-font="readable"] { --reader-font-family: Verdana, Tahoma, Arial, sans-serif; --reader-letter-spacing: .018em; }
+
+    html[data-align="justify"] { --reader-text-align: justify; }
+    html[data-align="left"] { --reader-text-align: left; }
+    html[data-indent="off"] { --reader-indent: 0em; }
+
+    :focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 3px;
+    }
+
+    .skip-link {
+      position: fixed;
+      z-index: 500;
+      top: 10px;
+      left: 10px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--accent-strong);
+      color: var(--reader);
+      text-decoration: none;
+      transform: translateY(-160%);
+      transition: transform .15s ease;
+    }
+    .skip-link:focus { transform: translateY(0); }
+
+    .reading-surface {
+      position: relative;
+      padding: clamp(30px, 5vw, 70px);
+      border: 1px solid var(--line);
+      border-radius: var(--surface-radius);
+      background: color-mix(in srgb, var(--reader) 96%, transparent);
+      box-shadow: var(--shadow);
+    }
+
+    .reader {
+      font-family: var(--reader-font-family);
+      letter-spacing: var(--reader-letter-spacing);
+      text-align: var(--reader-text-align);
+    }
+    .reader p { margin-bottom: var(--reader-paragraph-gap); }
+    .reader p + p { text-indent: var(--reader-indent); }
+    .reader [data-role="title"] { text-indent: 0; }
+    .reader blockquote {
+      margin: 2em 0;
+      padding: 1.15em 1.35em;
+      border-left: 3px solid var(--accent);
+      border-radius: 0 12px 12px 0;
+      background: color-mix(in srgb, var(--accent-soft) 52%, transparent);
+      text-indent: 0;
+    }
+    .reader aside {
+      margin: 2em 0;
+      padding: 1em 1.2em;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--accent-soft);
+      color: var(--muted);
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      font-size: .9em;
+      text-indent: 0;
+    }
+    .reader hr[data-role="section_break"], .reader hr {
+      width: 58px;
+      margin: 3.2em auto;
+      border: 0;
+      border-top: 1px solid var(--line);
+    }
+    .reader mark { color: inherit; border-radius: .2em; }
+
+    .reader details.story-element,
+    .reader details.recaptulation,
+    .reader details.preview {
+      margin: 2.25em 0;
+      padding: 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--panel-solid) 70%, transparent);
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      text-indent: 0;
+    }
+    .reader details.story-previous,
+    .reader details.recaptulation { border-left: 4px solid var(--accent); }
+    .reader details.story-preview,
+    .reader details.preview { border-left: 4px solid color-mix(in srgb, var(--accent) 55%, #6b8fb3); }
+    .reader details.story-element > summary,
+    .reader details.recaptulation > summary,
+    .reader details.preview > summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 15px 17px;
+      cursor: pointer;
+      list-style: none;
+      color: var(--accent-strong);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .055em;
+      text-transform: uppercase;
+      user-select: none;
+    }
+    .reader details.story-element > summary::-webkit-details-marker,
+    .reader details.recaptulation > summary::-webkit-details-marker,
+    .reader details.preview > summary::-webkit-details-marker { display: none; }
+    .reader details.story-element > summary::after,
+    .reader details.recaptulation > summary::after,
+    .reader details.preview > summary::after {
+      content: "⌄";
+      color: var(--muted);
+      font-size: 15px;
+      transition: transform .18s ease;
+    }
+    .reader details[open] > summary::after { transform: rotate(180deg); }
+    .reader .story-element-content,
+    .reader .recaptulation-content,
+    .reader .preview-content {
+      padding: 0 17px 16px;
+      color: var(--muted);
+      font-family: var(--reader-font-family);
+      font-size: .94em;
+      line-height: 1.72;
+      text-align: var(--reader-text-align);
+    }
+    .reader .story-element-content p,
+    .reader .recaptulation-content,
+    .reader .preview-content { margin: .85em 0 0; text-indent: 0 !important; }
+
+    .reader .story-glossary-term,
+    .reader .lore-term {
+      border-bottom: 1px dashed color-mix(in srgb, var(--accent-strong) 62%, transparent);
+      color: var(--accent-strong);
+      cursor: help;
+      text-decoration: none;
+      text-indent: inherit;
+    }
+    .reader .story-glossary-term:hover,
+    .reader .story-glossary-term:focus,
+    .reader .lore-term:hover,
+    .reader .lore-term:focus {
+      outline: none;
+      background: color-mix(in srgb, var(--accent-soft) 72%, transparent);
+    }
+
+    .glossary-popover {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      z-index: 70;
+      width: min(360px, calc(100vw - 32px));
+      padding: 18px 44px 18px 18px;
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--accent);
+      border-radius: 14px;
+      background: var(--panel-solid);
+      color: var(--text);
+      box-shadow: var(--shadow);
+    }
+    .glossary-popover[hidden] { display: none; }
+    .glossary-popover h3 {
+      margin: 0 0 7px;
+      color: var(--accent-strong);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 19px;
+      font-weight: 600;
+    }
+    .glossary-popover p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .glossary-close {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 32px;
+      height: 32px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 18px;
+    }
+    .glossary-close:hover { background: var(--accent-soft); color: var(--text); }
+
+    .reader [data-role="dialogue"],
+    .reader [data-role="thought"] { position: relative; }
+
+    body.show-speakers .reader [data-role="dialogue"]::before,
+    body.show-speakers .reader [data-role="thought"]::before {
+      display: block;
+      margin: 0 0 .38em;
+      color: var(--muted);
+      font: 750 10px/1.25 Inter, ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      text-indent: 0;
+    }
+    body.show-speakers .reader [data-role="dialogue"]::before { content: attr(data-speaker-label); }
+    body.show-speakers .reader [data-role="thought"]::before { content: attr(data-thinker-label); }
+
+    .chapter-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 22px 0 0;
+      color: var(--muted);
+    }
+    .meta-chip {
+      display: inline-flex;
+      align-items: center;
+      min-height: 30px;
+      padding: 5px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--panel-solid) 72%, transparent);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .02em;
+    }
+    .meta-chip strong { color: var(--text); font-weight: 800; }
+    body.hide-reading-details .chapter-meta { display: none; }
+
+    .context-pill {
+      max-width: 250px;
+      min-height: 38px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--panel-solid) 72%, transparent);
+      color: var(--muted);
+      font-size: 11px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .context-pill strong { color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+    body.hide-reading-details .context-pill { display: none; }
+
+    .progress-label {
+      min-width: 84px;
+      color: var(--muted);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .appearance {
+      width: min(390px, calc(100vw - 24px));
+      max-height: calc(100vh - 88px);
+      overflow: auto;
+      padding: 18px;
+    }
+    .appearance-section {
+      padding: 14px 0;
+      border-top: 1px solid var(--line);
+    }
+    .appearance-section:first-of-type { padding-top: 0; border-top: 0; }
+    .appearance-subtitle {
+      margin: 0 0 10px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 850;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+    }
+    .appearance select {
+      min-width: 160px;
+      height: 36px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--reader);
+      color: var(--text);
+    }
+    .toggle-row {
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--text);
+      font-size: 12px;
+    }
+    .toggle-row small { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; }
+    .switch { position: relative; width: 42px; height: 24px; flex: 0 0 auto; }
+    .switch input { position: absolute; opacity: 0; pointer-events: none; }
+    .switch span {
+      position: absolute; inset: 0; border: 1px solid var(--line); border-radius: 999px;
+      background: var(--accent-soft); transition: .18s ease;
+    }
+    .switch span::after {
+      content: ""; position: absolute; width: 18px; height: 18px; top: 2px; left: 2px;
+      border-radius: 50%; background: var(--reader); box-shadow: 0 2px 8px rgba(0,0,0,.15); transition: .18s ease;
+    }
+    .switch input:checked + span { background: var(--accent-strong); }
+    .switch input:checked + span::after { transform: translateX(18px); }
+
+    .live-region {
+      position: fixed !important;
+      width: 1px !important;
+      height: 1px !important;
+      padding: 0 !important;
+      margin: -1px !important;
+      overflow: hidden !important;
+      clip: rect(0,0,0,0) !important;
+      white-space: nowrap !important;
+      border: 0 !important;
+    }
+
+    body.focus-mode .sidebar,
+    body.focus-mode .topbar .selectors,
+    body.focus-mode .topbar .context-pill,
+    body.focus-mode .topbar .progress-label,
+    body.focus-mode .topbar .hide-in-focus { display: none !important; }
+    body.focus-mode .app-shell { display: block; }
+    body.focus-mode .main { grid-column: auto; }
+    body.focus-mode .topbar { justify-content: flex-end; background: transparent; border-bottom-color: transparent; }
+    body.focus-mode .reader-shell { width: min(100%, calc(var(--reader-width) + 120px)); }
+
+    body.large-ui { --topbar-height: 72px; }
+    body.large-ui .icon-btn { width: 46px; height: 46px; }
+    body.large-ui .select-wrap select { height: 46px; font-size: 14px; }
+    body.large-ui .chapter-button, body.large-ui .volume-button { font-size: 14px; }
+
+    body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
+      scroll-behavior: auto !important;
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .001ms !important;
+      }
+    }
+
+    @media (max-width: 920px) {
+      .reading-surface { padding: clamp(28px, 6vw, 50px); border-radius: 18px; }
+      .context-pill { display: none; }
+      .progress-label { display: none; }
+    }
+    @media (max-width: 680px) {
+      .reading-surface { padding: 30px 22px; border-radius: 0; border-inline: 0; box-shadow: none; }
+      .reader-shell { padding-inline: 0; }
+      .chapter-meta { gap: 6px; }
+      .meta-chip { font-size: 10px; }
+    }
+    @media print {
+      .reading-surface { border: 0; box-shadow: none; padding: 0; background: #fff; }
+      .chapter-meta { display: none !important; }
+    }
+
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#reader">Ir para o texto</a>
+  <div class="live-region" id="liveRegion" aria-live="polite" aria-atomic="true"></div>
+  <div class="loading" id="loading">
+    <div class="loading-inner">
+      <div class="spinner"></div>
+      <span>Preparando biblioteca</span>
+    </div>
+  </div>
+
+  <div class="scrim" id="scrim"></div>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Biblioteca">
+      <div class="sidebar-head">
+        <div class="brand-row">
+          <div class="brand-mark">B</div>
+          <div class="brand-copy">
+            <p class="brand-title">Biblioteca</p>
+            <p class="brand-subtitle" id="libraryMeta">Leitor local autocontido</p>
+          </div>
+        </div>
+        <div class="search">
+          <input id="searchInput" type="search" placeholder="Buscar capítulo, arco ou volume…" autocomplete="off" aria-label="Buscar capítulo">
+          <span class="search-kbd">Ctrl K</span>
+        </div>
+      </div>
+      <div class="sidebar-body" id="volumeList"></div>
+      <div class="sidebar-support">
+        <button class="sidebar-support-button" id="supportBtn" type="button">
+          Sobre a obra / Apoie
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+
+        <button class="icon-btn menu-btn" id="menuBtn" title="Abrir biblioteca" aria-label="Abrir biblioteca">
+          <span aria-hidden="true">☰</span>
+        </button>
+
+        <div class="selectors">
+          <div class="select-wrap">
+            <select id="volumeSelect" aria-label="Selecionar volume ou seção"></select>
+          </div>
+          <div class="select-wrap">
+            <select id="chapterSelect" aria-label="Selecionar capítulo"></select>
+          </div>
+        </div>
+
+        <div class="context-pill" id="contextPill" title="Contexto de leitura" hidden>
+          <span aria-hidden="true">◉</span><strong id="contextPov">Sem POV informado</strong>
+        </div>
+        <div class="progress-label" id="progressLabel" aria-label="Progresso de leitura">0%</div>
+
+        <div class="toolbar-group">
+          <button class="icon-btn hide-mobile" id="prevBtn" title="Capítulo anterior" aria-label="Capítulo anterior">←</button>
+          <button class="icon-btn hide-mobile" id="nextBtn" title="Próximo capítulo" aria-label="Próximo capítulo">→</button>
+          <button class="icon-btn" id="themeBtn" title="Alternar tema" aria-label="Alternar tema">◐</button>
+          <button class="icon-btn" id="appearanceBtn" title="Aparência de leitura" aria-label="Aparência de leitura">Aa</button>
+        </div>
+      </header>
+
+      <section class="reader-shell" id="readerShell">
+        <div id="emptyState" class="reader-empty" hidden>
+          <div>
+            <strong>Nenhum capítulo encontrado</strong>
+            <span>Este arquivo ainda não contém capítulos.</span>
+          </div>
+        </div>
+
+        <div id="chapterView" class="reading-surface" hidden>
+          <header class="chapter-head">
+            <div class="chapter-kicker" id="chapterKicker"></div>
+            <h1 class="chapter-title" id="chapterTitle"></h1>
+            <div class="chapter-rule"></div>
+            <div class="chapter-meta" id="chapterMeta" aria-label="Detalhes do capítulo"></div>
+          </header>
+
+          <article class="reader" id="reader"></article>
+
+          <section class="volume-support-card" id="volumeSupport" aria-labelledby="volumeSupportTitle" hidden>
+            <h2 id="volumeSupportTitle">Gostou deste volume?</h2>
+            <p id="volumeSupportMessage">Apoie a continuidade da obra diretamente pelo PIX.</p>
+            <img class="support-qr" id="volumeSupportQr" alt="QR Code PIX para apoiar a obra">
+            <span class="pix-label">PIX Copia e Cola</span>
+            <div class="pix-copy-row">
+              <input class="pix-copy-value" id="volumePixValue" type="text" readonly aria-label="Código PIX Copia e Cola">
+              <button class="pix-copy-button" id="volumePixCopy" type="button">Copiar PIX</button>
+            </div>
+            <div class="pix-copy-status" id="volumePixStatus" role="status" aria-live="polite"></div>
+          </section>
+
+          <nav class="chapter-nav-bottom" aria-label="Navegação entre capítulos">
+            <button class="nav-card" id="bottomPrev">
+              <span class="nav-label">Anterior</span>
+              <span class="nav-title" id="bottomPrevTitle"></span>
+            </button>
+            <button class="nav-card next" id="bottomNext">
+              <span class="nav-label">Próximo</span>
+              <span class="nav-title" id="bottomNextTitle"></span>
+            </button>
+          </nav>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="appearance" id="appearancePanel" hidden role="dialog" aria-modal="false" aria-labelledby="appearanceTitle">
+    <p class="appearance-title" id="appearanceTitle">Preferências de leitura</p>
+
+    <section class="appearance-section">
+      <p class="appearance-subtitle">Estética</p>
+      <div class="control-row">
+        <span>Tema</span>
+        <select id="themeSelect" aria-label="Tema de leitura">
+          <option value="paper">Papel</option>
+          <option value="light">Claro</option>
+          <option value="sepia">Sépia</option>
+          <option value="dark">Escuro</option>
+          <option value="night">Noturno</option>
+          <option value="contrast">Alto contraste</option>
+        </select>
+      </div>
+      <div class="control-row">
+        <span>Fonte</span>
+        <select id="fontSelect" aria-label="Família tipográfica">
+          <option value="literary">Literária</option>
+          <option value="classic">Clássica</option>
+          <option value="modern">Moderna</option>
+          <option value="readable">Alta legibilidade</option>
+        </select>
+      </div>
+      <div class="control-row">
+        <span>Tamanho do texto</span>
+        <div class="segmented">
+          <button id="fontMinus" aria-label="Diminuir texto">A−</button>
+          <button id="fontReset" aria-label="Restaurar texto">A</button>
+          <button id="fontPlus" aria-label="Aumentar texto">A+</button>
+        </div>
+      </div>
+      <div class="control-row">
+        <span>Largura da coluna</span>
+        <div class="segmented">
+          <button id="widthNarrow" aria-label="Coluna estreita">▮</button>
+          <button id="widthNormal" aria-label="Coluna média">▰</button>
+          <button id="widthWide" aria-label="Coluna larga">▬</button>
+        </div>
+      </div>
+      <div class="control-row">
+        <span>Entrelinhas</span>
+        <div class="segmented">
+          <button id="lineMinus" aria-label="Diminuir entrelinhas">−</button>
+          <button id="lineReset" aria-label="Restaurar entrelinhas">↺</button>
+          <button id="linePlus" aria-label="Aumentar entrelinhas">+</button>
+        </div>
+      </div>
+      <div class="control-row">
+        <span>Espaço entre parágrafos</span>
+        <div class="segmented">
+          <button id="paraMinus" aria-label="Diminuir espaço entre parágrafos">−</button>
+          <button id="paraReset" aria-label="Restaurar espaço entre parágrafos">↺</button>
+          <button id="paraPlus" aria-label="Aumentar espaço entre parágrafos">+</button>
+        </div>
+      </div>
+      <div class="control-row">
+        <span>Alinhamento</span>
+        <div class="segmented">
+          <button id="alignLeft" aria-label="Alinhar à esquerda">≡</button>
+          <button id="alignJustify" aria-label="Justificar texto">☷</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="appearance-section">
+      <p class="appearance-subtitle">Detalhamento</p>
+      <label class="toggle-row">
+        <span>Mostrar contexto do capítulo<small>POV, palavras, tempo e cenas quando disponíveis.</small></span>
+        <span class="switch"><input id="detailsToggle" type="checkbox"><span></span></span>
+      </label>
+      <label class="toggle-row">
+        <span>Identificar locutores<small>Exibe o nome acima de diálogos e pensamentos marcados.</small></span>
+        <span class="switch"><input id="speakersToggle" type="checkbox"><span></span></span>
+      </label>
+      <label class="toggle-row">
+        <span>Recuo de parágrafo<small>Pode ser desligado para leitura em blocos.</small></span>
+        <span class="switch"><input id="indentToggle" type="checkbox"><span></span></span>
+      </label>
+    </section>
+
+    <section class="appearance-section">
+      <p class="appearance-subtitle">Acessibilidade e foco</p>
+      <label class="toggle-row">
+        <span>Interface ampliada<small>Aumenta controles e áreas de toque.</small></span>
+        <span class="switch"><input id="largeUiToggle" type="checkbox"><span></span></span>
+      </label>
+      <label class="toggle-row">
+        <span>Reduzir movimento<small>Desativa transições e rolagens animadas.</small></span>
+        <span class="switch"><input id="motionToggle" type="checkbox"><span></span></span>
+      </label>
+      <label class="toggle-row">
+        <span>Modo foco<small>Oculta navegação e deixa apenas o essencial.</small></span>
+        <span class="switch"><input id="focusToggle" type="checkbox"><span></span></span>
+      </label>
+    </section>
+  </div>
+
+  <div class="support-modal" id="supportModal" hidden>
+    <section class="support-dialog" role="dialog" aria-modal="true" aria-labelledby="supportTitle">
+      <button class="support-close" id="supportClose" type="button" aria-label="Fechar informações de apoio">×</button>
+      <h2 id="supportTitle">Sobre a obra / Apoie</h2>
+      <p id="supportDescription">Se esta leitura foi importante para você, considere apoiar a continuidade da obra.</p>
+      <div id="supportPayment" hidden>
+        <img class="support-qr" id="supportQr" alt="QR Code PIX para apoiar a obra">
+        <span class="pix-label">PIX Copia e Cola</span>
+        <div class="pix-copy-row">
+          <input class="pix-copy-value" id="supportPixValue" type="text" readonly aria-label="Código PIX Copia e Cola">
+          <button class="pix-copy-button" id="supportPixCopy" type="button">Copiar PIX</button>
+        </div>
+        <div class="pix-copy-status" id="supportPixStatus" role="status" aria-live="polite"></div>
+      </div>
+      <p id="supportUnavailable">As informações de apoio ainda não foram configuradas pelo autor.</p>
+    </section>
+  </div>
+
+  <aside class="glossary-popover" id="glossaryPopover" hidden role="dialog" aria-modal="false" aria-labelledby="glossaryTitle">
+    <button class="glossary-close" id="glossaryClose" type="button" aria-label="Fechar glossário">×</button>
+    <h3 id="glossaryTitle">Termo</h3>
+    <p id="glossaryDescription">Definição.</p>
+  </aside>
+
+  <!-- LIBRARY_DATA_START -->
+  <script id="libraryData" type="application/json">
+  {"generated_at":null,"total_chapters":0,"entities":[],"collections":[],"volumes":[]}
+  </script>
+  <!-- LIBRARY_DATA_END -->
+
+  <script>
+  (() => {
+    "use strict";
+
+    /* ================================================================
+       CONFIGURAÇÃO DE APOIO
+       - pixCopyPaste: código PIX completo fornecido pelo banco.
+       - qrCodeSrc: imagem do QR Code; pode ser data:image/png;base64,...
+         ou o caminho de uma imagem disponível junto deste HTML.
+       O bloco de apoio só é exibido quando ambos estiverem preenchidos.
+       ================================================================ */
+    const SUPPORT_CONFIG = Object.freeze({
+      authorName: "",
+      message: "Apoie a continuidade da obra diretamente pelo PIX.",
+      pixCopyPaste: "",
+      qrCodeSrc: ""
+    });
+
+    console.log(
+      "%c📕 Leitor Web Novel - Criado por Roger\n%cO código deste leitor é livre para uso, estudo e adaptação.\nA obra exibida possui direitos autorais reservados e pertence ao seu autor.",
+      "color: #ff9800; font-size: 16px; font-weight: bold;",
+      "color: #aaaaaa; font-size: 12px; line-height: 1.5;"
+    );
+
+    document.addEventListener("contextmenu", event => event.preventDefault());
+    document.addEventListener("keydown", event => {
+      const key = String(event.key || "").toLowerCase();
+      if ((event.ctrlKey || event.metaKey) && ["c", "u", "p", "s"].includes(key)) {
+        event.preventDefault();
+      }
+    });
+
+    const $ = (sel, root = document) => root.querySelector(sel);
+    const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+    const dataNode = $("#libraryData");
+
+    function parseLibraryData(node) {
+      const raw = String(node?.textContent || "").trim();
+      const isBase64 = node?.dataset?.encoding === "base64" || node?.type === "text/plain";
+      if (!isBase64) return JSON.parse(raw || "{}");
+
+      const binary = atob(raw);
+      const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+      const decoded = new TextDecoder("utf-8").decode(bytes);
+      return JSON.parse(decoded);
+    }
+
+    let library = { generated_at: null, total_chapters: 0, entities: [], collections: [], volumes: [] };
+    try {
+      const dadosDaNovel = parseLibraryData(dataNode);
+      library = dadosDaNovel;
+    } catch (err) {
+      console.error("Falha ao carregar os dados da biblioteca.", err);
+    }
+
+    if (Array.isArray(library.volumes)) {
+      library.volumes = library.volumes
+        .map((volume, originalIndex) => ({ ...volume, __originalIndex: originalIndex }))
+        .sort((a, b) => {
+          const ao = Number(a.order), bo = Number(b.order);
+          const ah = Number.isFinite(ao), bh = Number.isFinite(bo);
+          if (ah && bh && ao !== bo) return ao - bo;
+          if (ah !== bh) return ah ? -1 : 1;
+          return a.__originalIndex - b.__originalIndex;
+        })
+        .map(({ __originalIndex, ...volume }) => volume);
+
+      for (const volume of library.volumes) {
+        if (Array.isArray(volume.chapters)) {
+          volume.chapters = volume.chapters
+            .map((chapter, originalIndex) => ({ ...chapter, __originalIndex: originalIndex }))
+            .sort((a, b) => {
+              const ao = Number(a.order), bo = Number(b.order);
+              if (Number.isFinite(ao) && Number.isFinite(bo) && ao !== bo) return ao - bo;
+              return a.__originalIndex - b.__originalIndex;
+            })
+            .map(({ __originalIndex, ...chapter }) => chapter);
+        }
+      }
+    }
+
+    const entities = new Map(
+      (Array.isArray(library.entities) ? library.entities : [])
+        .filter(e => e && e.id)
+        .map(e => [String(e.id), { id: String(e.id), name: String(e.name || e.id), type: String(e.type || "entity") }])
+    );
+
+    const els = {
+      loading: $("#loading"), volumeList: $("#volumeList"), volumeSelect: $("#volumeSelect"),
+      chapterSelect: $("#chapterSelect"), chapterView: $("#chapterView"), emptyState: $("#emptyState"),
+      chapterKicker: $("#chapterKicker"), chapterTitle: $("#chapterTitle"), chapterMeta: $("#chapterMeta"),
+      reader: $("#reader"), progressBar: $("#progressBar"), progressLabel: $("#progressLabel"),
+      prevBtn: $("#prevBtn"), nextBtn: $("#nextBtn"), bottomPrev: $("#bottomPrev"), bottomNext: $("#bottomNext"),
+      bottomPrevTitle: $("#bottomPrevTitle"), bottomNextTitle: $("#bottomNextTitle"), searchInput: $("#searchInput"),
+      menuBtn: $("#menuBtn"), scrim: $("#scrim"), themeBtn: $("#themeBtn"), appearanceBtn: $("#appearanceBtn"),
+      appearancePanel: $("#appearancePanel"), themeSelect: $("#themeSelect"), fontSelect: $("#fontSelect"),
+      fontMinus: $("#fontMinus"), fontReset: $("#fontReset"), fontPlus: $("#fontPlus"),
+      widthNarrow: $("#widthNarrow"), widthNormal: $("#widthNormal"), widthWide: $("#widthWide"),
+      lineMinus: $("#lineMinus"), lineReset: $("#lineReset"), linePlus: $("#linePlus"),
+      paraMinus: $("#paraMinus"), paraReset: $("#paraReset"), paraPlus: $("#paraPlus"),
+      alignLeft: $("#alignLeft"), alignJustify: $("#alignJustify"),
+      detailsToggle: $("#detailsToggle"), speakersToggle: $("#speakersToggle"), indentToggle: $("#indentToggle"),
+      largeUiToggle: $("#largeUiToggle"), motionToggle: $("#motionToggle"), focusToggle: $("#focusToggle"),
+      contextPill: $("#contextPill"), contextPov: $("#contextPov"), liveRegion: $("#liveRegion"),
+      libraryMeta: $("#libraryMeta"), glossaryPopover: $("#glossaryPopover"),
+      glossaryClose: $("#glossaryClose"), glossaryTitle: $("#glossaryTitle"),
+      glossaryDescription: $("#glossaryDescription"), supportBtn: $("#supportBtn"),
+      supportModal: $("#supportModal"), supportClose: $("#supportClose"),
+      supportDescription: $("#supportDescription"), supportPayment: $("#supportPayment"),
+      supportUnavailable: $("#supportUnavailable"), supportQr: $("#supportQr"),
+      supportPixValue: $("#supportPixValue"), supportPixCopy: $("#supportPixCopy"),
+      supportPixStatus: $("#supportPixStatus"), volumeSupport: $("#volumeSupport"),
+      volumeSupportMessage: $("#volumeSupportMessage"), volumeSupportQr: $("#volumeSupportQr"),
+      volumePixValue: $("#volumePixValue"), volumePixCopy: $("#volumePixCopy"),
+      volumePixStatus: $("#volumePixStatus")
+    };
+
+    const embeddedSupport = (
+      library.support && typeof library.support === "object" && !Array.isArray(library.support)
+    ) ? library.support : {};
+    const supportConfig = {
+      authorName: String(embeddedSupport.author_name || embeddedSupport.authorName || SUPPORT_CONFIG.authorName || "").trim(),
+      message: String(embeddedSupport.message || SUPPORT_CONFIG.message || "").trim(),
+      pixCopyPaste: String(embeddedSupport.pix_copy_paste || embeddedSupport.pixCopyPaste || SUPPORT_CONFIG.pixCopyPaste || "").trim(),
+      qrCodeSrc: String(embeddedSupport.qr_code_src || embeddedSupport.qrCodeSrc || SUPPORT_CONFIG.qrCodeSrc || "").trim()
+    };
+    const supportReady = Boolean(supportConfig.pixCopyPaste && supportConfig.qrCodeSrc);
+
+    const storageKey = "selfContainedReader:" + simpleHash(
+      library.id || (library.volumes || []).map(v => v.title).join("|")
+    );
+
+    const state = {
+      volumeIndex: 0,
+      chapterIndex: 0,
+      search: "",
+      fontSize: numSetting("fontSize", 19),
+      lineHeight: numSetting("lineHeight", 1.82),
+      readerWidth: numSetting("readerWidth", 780),
+      paragraphGap: numSetting("paragraphGap", 1.22),
+      theme: strSetting("theme", preferredTheme()),
+      fontFamily: strSetting("fontFamily", "literary"),
+      align: strSetting("align", "left"),
+      indent: boolSetting("indent", true),
+      showDetails: boolSetting("showDetails", true),
+      showSpeakers: boolSetting("showSpeakers", false),
+      largeUi: boolSetting("largeUi", false),
+      reduceMotion: boolSetting("reduceMotion", prefersReducedMotion()),
+      focusMode: boolSetting("focusMode", false)
+    };
+
+    let sectionObserver = null;
+    let currentGlossary = new Map();
+
+    function simpleHash(input) {
+      let h = 2166136261;
+      for (let i = 0; i < input.length; i++) {
+        h ^= input.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(36);
+    }
+    function numSetting(key, fallback) {
+      const value = Number(localStorage.getItem(storageKey + ":" + key));
+      return Number.isFinite(value) && value !== 0 ? value : fallback;
+    }
+    function strSetting(key, fallback) { return localStorage.getItem(storageKey + ":" + key) || fallback; }
+    function boolSetting(key, fallback) {
+      const raw = localStorage.getItem(storageKey + ":" + key);
+      return raw == null ? fallback : raw === "1";
+    }
+    function preferredTheme() {
+      return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "paper";
+    }
+    function prefersReducedMotion() {
+      return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    }
+    function clamp(value, min, max) { return Math.min(max, Math.max(min, value)); }
+    function tokens(value) { return String(value || "").trim().split(/\s+/).filter(Boolean); }
+    function normalize(text) {
+      return String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    }
+    function entityName(id) { return entities.get(String(id))?.name || String(id || ""); }
+    function entityNames(value) { return tokens(value).map(entityName).filter(Boolean).join(", "); }
+
+    function saveAppearance() {
+      const values = {
+        fontSize: state.fontSize, lineHeight: state.lineHeight, readerWidth: state.readerWidth,
+        paragraphGap: state.paragraphGap, theme: state.theme, fontFamily: state.fontFamily,
+        align: state.align, indent: state.indent, showDetails: state.showDetails,
+        showSpeakers: state.showSpeakers, largeUi: state.largeUi,
+        reduceMotion: state.reduceMotion, focusMode: state.focusMode
+      };
+      for (const [key, value] of Object.entries(values)) {
+        localStorage.setItem(storageKey + ":" + key, typeof value === "boolean" ? (value ? "1" : "0") : String(value));
+      }
+    }
+
+    function applyAppearance() {
+      document.documentElement.dataset.theme = state.theme;
+      document.documentElement.dataset.font = state.fontFamily;
+      document.documentElement.dataset.align = state.align;
+      document.documentElement.dataset.indent = state.indent ? "on" : "off";
+      document.documentElement.style.setProperty("--reader-font-size", state.fontSize + "px");
+      document.documentElement.style.setProperty("--reader-line-height", state.lineHeight);
+      document.documentElement.style.setProperty("--reader-width", state.readerWidth + "px");
+      document.documentElement.style.setProperty("--reader-paragraph-gap", state.paragraphGap + "em");
+      document.body.classList.toggle("show-speakers", state.showSpeakers);
+      document.body.classList.toggle("hide-reading-details", !state.showDetails);
+      document.body.classList.toggle("large-ui", state.largeUi);
+      document.body.classList.toggle("reduce-motion", state.reduceMotion);
+      document.body.classList.toggle("focus-mode", state.focusMode);
+
+      els.themeSelect.value = state.theme;
+      els.fontSelect.value = state.fontFamily;
+      els.detailsToggle.checked = state.showDetails;
+      els.speakersToggle.checked = state.showSpeakers;
+      els.indentToggle.checked = state.indent;
+      els.largeUiToggle.checked = state.largeUi;
+      els.motionToggle.checked = state.reduceMotion;
+      els.focusToggle.checked = state.focusMode;
+      els.themeBtn.title = "Tema atual: " + themeLabel(state.theme);
+    }
+
+    function themeLabel(value) {
+      return ({paper:"Papel",light:"Claro",sepia:"Sépia",dark:"Escuro",night:"Noturno",contrast:"Alto contraste"})[value] || value;
+    }
+
+    function totalChapters() {
+      if (Number.isFinite(Number(library.total_chapters))) return Number(library.total_chapters);
+      return (library.volumes || []).reduce((n, v) => n + (v.chapters?.length || 0), 0);
+    }
+    function currentVolume() { return library.volumes?.[state.volumeIndex] || null; }
+    function currentChapter() { return currentVolume()?.chapters?.[state.chapterIndex] || null; }
+
+    const chapterLocationById = new Map();
+    (library.volumes || []).forEach((volume, vIndex) => {
+      (volume.chapters || []).forEach((chapter, cIndex) => {
+        if (chapter?.id != null) chapterLocationById.set(String(chapter.id), { vIndex, cIndex });
+      });
+    });
+
+    function volumeOptionLabel(volume, index) {
+      const collection = volume.collection_title || "";
+      const title = volume.title || `Volume ${index + 1}`;
+      return collection && collection !== title ? `${collection} · ${title}` : title;
+    }
+
+    function fillSelectors() {
+      els.volumeSelect.textContent = "";
+      (library.volumes || []).forEach((volume, index) => {
+        const option = document.createElement("option");
+        option.value = String(index);
+        option.textContent = volumeOptionLabel(volume, index);
+        els.volumeSelect.appendChild(option);
+      });
+      fillChapterSelect();
+    }
+
+    function fillChapterSelect() {
+      els.chapterSelect.textContent = "";
+      const volume = currentVolume();
+      if (!volume) return;
+      (volume.chapters || []).forEach((chapter, index) => {
+        const option = document.createElement("option");
+        option.value = String(index);
+        const arc = chapter.arc_title ? `${chapter.arc_title} · ` : "";
+        option.textContent = arc + (chapter.title || `Capítulo ${index + 1}`);
+        els.chapterSelect.appendChild(option);
+      });
+      els.volumeSelect.value = String(state.volumeIndex);
+      els.chapterSelect.value = String(state.chapterIndex);
+    }
+
+    function openChapterById(id) {
+      const location = chapterLocationById.get(String(id));
+      if (!location) return;
+      state.volumeIndex = location.vIndex;
+      state.chapterIndex = location.cIndex;
+      fillChapterSelect();
+      renderSidebar();
+      renderChapter({ restoreScroll: false });
+      closeNav();
+    }
+
+    function chapterButton(chapter) {
+      const location = chapterLocationById.get(String(chapter.id));
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "chapter-button";
+      if (
+        location &&
+        location.vIndex === state.volumeIndex &&
+        location.cIndex === state.chapterIndex
+      ) button.classList.add("active");
+      button.textContent = chapter.title || "Capítulo";
+      button.addEventListener("click", event => {
+        event.stopPropagation();
+        openChapterById(chapter.id);
+      });
+      return button;
+    }
+
+    function volumeChapterCount(volume) {
+      return (volume.chapters || []).length +
+        (volume.arcs || []).reduce((total, arc) => total + (arc.chapters || []).length, 0);
+    }
+
+    function collectionChapterCount(collection) {
+      return (collection.chapters || []).length +
+        (collection.volumes || []).reduce((total, volume) => total + volumeChapterCount(volume), 0);
+    }
+
+    function searchMatches(value, query) {
+      return !query || normalize(value).includes(query);
+    }
+
+    function renderHierarchicalSidebar(query) {
+      let visibleCollections = 0;
+      const current = currentVolume();
+
+      for (const collection of library.collections || []) {
+        const collectionMatch = searchMatches(collection.title, query);
+        const collectionEl = document.createElement("section");
+        collectionEl.className = "collection-group";
+
+        const heading = document.createElement("div");
+        heading.className = "collection-heading";
+        const headingName = document.createElement("span");
+        headingName.textContent = collection.title || "Coleção";
+        const headingCount = document.createElement("small");
+        const total = collectionChapterCount(collection);
+        headingCount.textContent = `${total} ${total === 1 ? "capítulo" : "capítulos"}`;
+        heading.append(headingName, headingCount);
+
+        const body = document.createElement("div");
+        let collectionVisible = false;
+
+        const directMatches = (collection.chapters || []).filter(chapter =>
+          collectionMatch || searchMatches(chapter.title, query)
+        );
+        if (directMatches.length) {
+          const direct = document.createElement("div");
+          direct.className = "collection-direct-list";
+          for (const chapter of directMatches) direct.appendChild(chapterButton(chapter));
+          body.appendChild(direct);
+          collectionVisible = true;
+        }
+
+        for (const volume of collection.volumes || []) {
+          const volumeMatch = collectionMatch || searchMatches(volume.title, query) || searchMatches(volume.source_name, query);
+          const directVolumeMatches = (volume.chapters || []).filter(chapter =>
+            volumeMatch || searchMatches(chapter.title, query)
+          );
+
+          const arcViews = [];
+          for (const arc of volume.arcs || []) {
+            const arcMatch = volumeMatch || searchMatches(arc.title, query);
+            const chapters = (arc.chapters || []).filter(chapter =>
+              arcMatch || searchMatches(chapter.title, query)
+            );
+            if (chapters.length || arcMatch) arcViews.push({ arc, chapters });
+          }
+
+          if (query && !volumeMatch && !directVolumeMatches.length && !arcViews.length) continue;
+          collectionVisible = true;
+
+          const locationIndex = (library.volumes || []).findIndex(v => String(v.id) === String(volume.id));
+          const active = locationIndex >= 0 && locationIndex === state.volumeIndex;
+
+          const card = document.createElement("section");
+          card.className = "volume-card" + (active ? " active" : "");
+
+          const volumeButton = document.createElement("button");
+          volumeButton.className = "volume-button";
+          volumeButton.type = "button";
+          volumeButton.setAttribute("aria-expanded", String(active || !!query));
+          volumeButton.addEventListener("click", () => {
+            if (active && card.classList.contains("active")) {
+              card.classList.remove("active");
+              volumeButton.setAttribute("aria-expanded", "false");
+              return;
+            }
+            if (locationIndex >= 0) {
+              state.volumeIndex = locationIndex;
+              state.chapterIndex = 0;
+              fillChapterSelect();
+              renderSidebar();
+              renderChapter({ restoreScroll: false });
+            }
+          });
+
+          if (volume.cover) {
+            const img = document.createElement("img");
+            img.className = "volume-thumb";
+            img.src = volume.cover;
+            img.alt = "";
+            img.loading = "lazy";
+            volumeButton.appendChild(img);
+          } else {
+            const ph = document.createElement("div");
+            ph.className = "volume-thumb placeholder";
+            ph.textContent = String((volume.order ?? 0) + 1).padStart(2, "0");
+            volumeButton.appendChild(ph);
+          }
+
+          const copy = document.createElement("span");
+          const name = document.createElement("span");
+          name.className = "volume-name";
+          name.textContent = volume.title || "Volume";
+          const count = document.createElement("span");
+          count.className = "volume-count";
+          const n = volumeChapterCount(volume);
+          count.textContent = `${n} ${n === 1 ? "capítulo" : "capítulos"}`;
+          copy.append(name, count);
+          volumeButton.appendChild(copy);
+
+          const chevron = document.createElement("span");
+          chevron.className = "chevron";
+          chevron.textContent = "›";
+          volumeButton.appendChild(chevron);
+          card.appendChild(volumeButton);
+
+          const list = document.createElement("div");
+          list.className = "chapter-list";
+          if (query) list.style.display = "block";
+
+          for (const chapter of directVolumeMatches) list.appendChild(chapterButton(chapter));
+
+          for (const { arc, chapters } of arcViews) {
+            const arcGroup = document.createElement("div");
+            arcGroup.className = "arc-group";
+            const arcTitle = document.createElement("div");
+            arcTitle.className = "arc-title";
+            arcTitle.textContent = arc.title || "Arco";
+            arcGroup.appendChild(arcTitle);
+            for (const chapter of chapters) arcGroup.appendChild(chapterButton(chapter));
+            list.appendChild(arcGroup);
+          }
+
+          card.appendChild(list);
+          body.appendChild(card);
+        }
+
+        if (collectionVisible || collectionMatch) {
+          visibleCollections++;
+          collectionEl.append(heading, body);
+          els.volumeList.appendChild(collectionEl);
+        }
+      }
+
+      return visibleCollections;
+    }
+
+    function renderFlatSidebar(query) {
+      let visibleCount = 0;
+
+      (library.volumes || []).forEach((volume, vIndex) => {
+        const matching = (volume.chapters || [])
+          .map((chapter, cIndex) => ({ chapter, cIndex }))
+          .filter(({ chapter }) => !query || normalize(chapter.title).includes(query));
+
+        if (query && matching.length === 0 && !normalize(volume.title).includes(query)) return;
+        visibleCount++;
+
+        const card = document.createElement("section");
+        card.className = "volume-card" + (vIndex === state.volumeIndex ? " active" : "");
+
+        const button = document.createElement("button");
+        button.className = "volume-button";
+        button.type = "button";
+        button.setAttribute("aria-expanded", String(vIndex === state.volumeIndex));
+        button.addEventListener("click", () => {
+          if (state.volumeIndex === vIndex && card.classList.contains("active")) {
+            card.classList.remove("active");
+            button.setAttribute("aria-expanded", "false");
+          } else {
+            state.volumeIndex = vIndex;
+            state.chapterIndex = 0;
+            fillChapterSelect(); renderSidebar(); renderChapter({ restoreScroll: false });
+          }
+        });
+
+        if (volume.cover) {
+          const img = document.createElement("img");
+          img.className = "volume-thumb"; img.src = volume.cover; img.alt = ""; img.loading = "lazy";
+          button.appendChild(img);
+        } else {
+          const ph = document.createElement("div");
+          ph.className = "volume-thumb placeholder"; ph.textContent = String(vIndex + 1).padStart(2, "0");
+          button.appendChild(ph);
+        }
+
+        const copy = document.createElement("span");
+        const name = document.createElement("span"); name.className = "volume-name"; name.textContent = volume.title || `Volume ${vIndex + 1}`;
+        const count = document.createElement("span"); count.className = "volume-count"; count.textContent = `${volume.chapters?.length || 0} capítulos`;
+        copy.append(name, count); button.appendChild(copy);
+        const chevron = document.createElement("span"); chevron.className = "chevron"; chevron.textContent = "›"; button.appendChild(chevron);
+        card.appendChild(button);
+
+        const list = document.createElement("div"); list.className = "chapter-list";
+        const items = query ? matching : (volume.chapters || []).map((chapter, cIndex) => ({ chapter, cIndex }));
+        items.forEach(({ chapter, cIndex }) => {
+          const chapterBtn = document.createElement("button");
+          chapterBtn.type = "button";
+          chapterBtn.className = "chapter-button" + (vIndex === state.volumeIndex && cIndex === state.chapterIndex ? " active" : "");
+          chapterBtn.textContent = chapter.title || `Capítulo ${cIndex + 1}`;
+          chapterBtn.addEventListener("click", event => {
+            event.stopPropagation();
+            state.volumeIndex = vIndex; state.chapterIndex = cIndex;
+            fillChapterSelect(); renderSidebar(); renderChapter({ restoreScroll: false }); closeNav();
+          });
+          list.appendChild(chapterBtn);
+        });
+        card.appendChild(list); els.volumeList.appendChild(card);
+      });
+
+      return visibleCount;
+    }
+
+    function renderSidebar() {
+      const query = normalize(state.search);
+      els.volumeList.textContent = "";
+
+      const hierarchical = Array.isArray(library.collections) && library.collections.length > 0;
+      const visibleCount = hierarchical
+        ? renderHierarchicalSidebar(query)
+        : renderFlatSidebar(query);
+
+      if (!visibleCount) {
+        const noResults = document.createElement("div");
+        noResults.className = "no-results";
+        noResults.textContent = "Nenhum capítulo corresponde à busca.";
+        els.volumeList.appendChild(noResults);
+      }
+    }
+
+    function splitParagraphs(text) {
+      const normalized = String(text || "").replace(/\r\n?/g, "\n").replace(/\u00ad/g, "").trim();
+      if (!normalized) return [];
+      let chunks = normalized.split(/\n\s*\n+/).map(s => s.trim()).filter(Boolean);
+      if (chunks.length <= 1) {
+        const lines = normalized.split("\n").map(s => s.trim()).filter(Boolean);
+        chunks = []; let buf = "";
+        for (const line of lines) {
+          if (/^(?:[*•·]\s*){3,}$/.test(line) || /^(?:\*|\u2022|·){3,}$/.test(line)) {
+            if (buf) chunks.push(buf.trim()); chunks.push("***SCENE_BREAK***"); buf = ""; continue;
+          }
+          if (buf.endsWith("-") && /^[a-záàâãéêíóôõúç]/i.test(line)) buf = buf.slice(0, -1) + line;
+          else buf += (buf ? " " : "") + line;
+          if (/[.!?…]["'”’)]?$/.test(line)) { chunks.push(buf.trim()); buf = ""; }
+        }
+        if (buf) chunks.push(buf.trim());
+      }
+      return chunks;
+    }
+
+    function renderText(text) {
+      currentGlossary = new Map();
+      closeGlossary();
+      els.reader.textContent = "";
+      const fragment = document.createDocumentFragment();
+      splitParagraphs(text).forEach((paragraph, index) => {
+        if (paragraph === "***SCENE_BREAK***") {
+          const sep = document.createElement("p"); sep.className = "scene-break break"; sep.textContent = "•••"; fragment.appendChild(sep); return;
+        }
+        const p = document.createElement("p"); p.textContent = paragraph; if (index === 0) p.classList.add("break"); fragment.appendChild(p);
+      });
+      els.reader.appendChild(fragment);
+    }
+
+    function glossaryMap(value) {
+      const map = new Map();
+      if (!value || typeof value !== "object" || Array.isArray(value)) return map;
+      for (const [term, definition] of Object.entries(value)) {
+        const cleanTerm = String(term || "").trim();
+        const cleanDefinition = String(definition || "").trim();
+        if (cleanTerm && cleanDefinition) map.set(cleanTerm, cleanDefinition);
+      }
+      return map;
+    }
+
+    function sanitizeChapterHtml(raw) {
+      const template = document.createElement("template");
+      template.innerHTML = String(raw || "");
+
+      let glossary = {};
+      const glossaryNode = template.content.querySelector('script#story-glossary[type="application/json"]');
+      if (glossaryNode) {
+        try { glossary = JSON.parse(glossaryNode.textContent || "{}"); }
+        catch (err) { console.warn("Glossário do capítulo inválido.", err); }
+      }
+
+      for (const el of template.content.querySelectorAll("script,style,link,meta,iframe,object,embed")) el.remove();
+      for (const el of template.content.querySelectorAll("*")) {
+        for (const attr of [...el.attributes]) {
+          if (/^on/i.test(attr.name) || attr.name.toLowerCase() === "srcdoc") el.removeAttribute(attr.name);
+          if (["href","src"].includes(attr.name.toLowerCase()) && /^\s*javascript:/i.test(attr.value)) el.removeAttribute(attr.name);
+        }
+      }
+      const title = template.content.querySelector('[data-role="title"][data-title-level="chapter"]');
+      if (title) title.remove();
+      return { fragment: template.content.cloneNode(true), glossary };
+    }
+
+    function renderHtml(raw) {
+      const parsed = sanitizeChapterHtml(raw);
+      currentGlossary = glossaryMap(parsed.glossary);
+      closeGlossary();
+      window.IndeOfflineSemantics?.dispose?.();
+      els.reader.textContent = "";
+      els.reader.appendChild(parsed.fragment);
+      enhanceSemanticReading();
+      enhanceGlossaryReading();
+      window.IndeOfflineSemantics?.mount?.(els.reader, library);
+    }
+
+    function enhanceSemanticReading() {
+      for (const el of $$('[data-role="dialogue"]', els.reader)) {
+        const who = entityNames(el.dataset.speaker);
+        const medium = el.dataset.medium === "telepathy" ? " · telepatia" : "";
+        el.dataset.speakerLabel = who ? who + medium : (medium ? "Telepatia" : "Diálogo");
+      }
+      for (const el of $$('[data-role="thought"]', els.reader)) {
+        const who = entityNames(el.dataset.thinker);
+        el.dataset.thinkerLabel = who ? `Pensamento · ${who}` : "Pensamento";
+      }
+    }
+
+    function glossaryEntry(term) {
+      if (currentGlossary.has(term)) return [term, currentGlossary.get(term)];
+      const folded = String(term || "").toLocaleLowerCase("pt-BR");
+      for (const [key, definition] of currentGlossary) {
+        if (key.toLocaleLowerCase("pt-BR") === folded) return [key, definition];
+      }
+      return null;
+    }
+
+    function showGlossary(term) {
+      const entry = glossaryEntry(term);
+      if (!entry) return;
+      const [canonical, definition] = entry;
+      els.glossaryTitle.textContent = canonical;
+      els.glossaryDescription.textContent = definition;
+      els.glossaryPopover.hidden = false;
+    }
+
+    function closeGlossary() {
+      if (els.glossaryPopover) els.glossaryPopover.hidden = true;
+    }
+
+    function enhanceGlossaryReading() {
+      if (!currentGlossary.size) return;
+      for (const el of $$('.story-glossary-term, .lore-term', els.reader)) {
+        const term = el.dataset.glossaryTerm || el.textContent.trim();
+        if (!glossaryEntry(term)) continue;
+        el.dataset.glossaryTerm = term;
+        el.tabIndex = 0;
+        el.setAttribute("role", "button");
+        el.setAttribute("aria-haspopup", "dialog");
+        el.title = "Abrir glossário";
+        el.addEventListener("click", () => showGlossary(term));
+        el.addEventListener("keydown", event => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            showGlossary(term);
+          }
+        });
+      }
+    }
+
+    function chapterWords() {
+      const copy=els.reader.cloneNode(true);copy.querySelectorAll("[data-semantic-hint]").forEach(n=>n.remove());return (copy.textContent.match(/\S+/g) || []).length;
+    }
+
+    function povFromElement(el) {
+      if (!el) return "";
+      const ids = el.dataset.povCharacter || el.dataset.povEntity || "";
+      return entityNames(ids) || ids;
+    }
+
+    function updateContextPov(section) {
+      let pov = povFromElement(section);
+      if (!pov) {
+        const chapter = currentChapter();
+        const ids = chapter?.section?.["data-pov-character"] || chapter?.section?.["data-pov-entity"] || "";
+        pov = entityNames(ids) || ids;
+      }
+      if (pov) {
+        els.contextPill.hidden = false;
+        els.contextPov.textContent = `POV · ${pov}`;
+      } else {
+        els.contextPill.hidden = true;
+        els.contextPov.textContent = "Sem POV informado";
+      }
+      updateChapterMeta(pov);
+    }
+
+    function setupPovObserver() {
+      sectionObserver?.disconnect();
+      const sections = $$('[data-scope]', els.reader);
+      if (!sections.length) { updateContextPov(null); return; }
+      sectionObserver = new IntersectionObserver(entries => {
+        const visible = entries.filter(e => e.isIntersecting).sort((a,b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]) updateContextPov(visible[0].target);
+      }, { rootMargin: "-18% 0px -68% 0px", threshold: [0,.01] });
+      sections.forEach(s => sectionObserver.observe(s));
+      updateContextPov(sections[0]);
+    }
+
+    function updateChapterMeta(povOverride = "") {
+      const words = chapterWords();
+      const minutes = Math.max(1, Math.ceil(words / 220));
+      const scenes = $$('[data-scope="scene"]', els.reader).length;
+      const pov = povOverride || povFromElement($('[data-scope]', els.reader));
+
+      const items = [
+        `${words.toLocaleString("pt-BR")} palavras`,
+        `~${minutes} min`,
+        scenes ? `${scenes} ${scenes === 1 ? "cena" : "cenas"}` : "",
+        pov ? `POV · ${pov}` : ""
+      ].filter(Boolean);
+
+      els.chapterMeta.textContent = "";
+      for (const label of items) {
+        const chip = document.createElement("span"); chip.className = "meta-chip"; chip.textContent = label; els.chapterMeta.appendChild(chip);
+      }
+    }
+
+    function configureSupport() {
+      const description = supportConfig.authorName
+        ? `Se esta leitura foi importante para você, considere apoiar ${supportConfig.authorName} e a continuidade da obra.`
+        : "Se esta leitura foi importante para você, considere apoiar a continuidade da obra.";
+      els.supportDescription.textContent = description;
+      els.supportPayment.hidden = !supportReady;
+      els.supportUnavailable.hidden = supportReady;
+      els.volumeSupportMessage.textContent = supportConfig.message || description;
+
+      if (!supportReady) return;
+      els.supportQr.src = supportConfig.qrCodeSrc;
+      els.volumeSupportQr.src = supportConfig.qrCodeSrc;
+      els.supportPixValue.value = supportConfig.pixCopyPaste;
+      els.volumePixValue.value = supportConfig.pixCopyPaste;
+    }
+
+    function renderVolumeSupport(volume) {
+      const isLastChapter = Boolean(
+        volume && Array.isArray(volume.chapters) &&
+        state.chapterIndex === volume.chapters.length - 1
+      );
+      els.volumeSupport.hidden = !(supportReady && isLastChapter);
+    }
+
+    async function copyPix(statusElement, button) {
+      if (!supportReady) return;
+      let copied = false;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(supportConfig.pixCopyPaste);
+          copied = true;
+        }
+      } catch (err) {
+        console.warn("A API de área de transferência não estava disponível.", err);
+      }
+
+      if (!copied) {
+        const helper = document.createElement("textarea");
+        helper.value = supportConfig.pixCopyPaste;
+        helper.setAttribute("readonly", "");
+        helper.style.position = "fixed";
+        helper.style.opacity = "0";
+        document.body.appendChild(helper);
+        helper.select();
+        copied = document.execCommand("copy");
+        helper.remove();
+      }
+
+      statusElement.textContent = copied
+        ? "Código PIX copiado."
+        : "Não foi possível copiar automaticamente.";
+      if (copied) {
+        const original = button.textContent;
+        button.textContent = "Copiado";
+        window.setTimeout(() => { button.textContent = original; }, 1800);
+      }
+    }
+
+    function openSupport() {
+      closeNav();
+      els.supportModal.hidden = false;
+      document.body.classList.add("support-open");
+      els.supportClose.focus();
+    }
+
+    function closeSupport() {
+      if (els.supportModal.hidden) return;
+      els.supportModal.hidden = true;
+      document.body.classList.remove("support-open");
+      els.supportBtn.focus();
+    }
+
+    function renderChapter({ restoreScroll = true } = {}) {
+      const volume = currentVolume(), chapter = currentChapter();
+      if (!volume || !chapter) {
+        els.chapterView.hidden = true; els.emptyState.hidden = false; updateNav(); return;
+      }
+
+      els.emptyState.hidden = true; els.chapterView.hidden = false;
+      const hierarchy = [
+        chapter.collection_title || volume.collection_title || "",
+        chapter.volume_title || (volume.is_collection_direct ? "" : volume.title || ""),
+        chapter.arc_title || ""
+      ].filter(Boolean);
+      const uniqueHierarchy = hierarchy.filter((value, index) => hierarchy.indexOf(value) === index);
+      els.chapterKicker.textContent =
+        `${uniqueHierarchy.join(" · ")}${uniqueHierarchy.length ? " · " : ""}capítulo ${state.chapterIndex + 1} de ${volume.chapters.length}`;
+      els.chapterTitle.textContent = chapter.title || `Capítulo ${state.chapterIndex + 1}`;
+
+      if (chapter.html && String(chapter.html).trim()) renderHtml(chapter.html);
+      else renderText(chapter.text || "");
+
+      renderVolumeSupport(volume);
+
+      updateChapterMeta();
+      setupPovObserver();
+
+      els.volumeSelect.value = String(state.volumeIndex);
+      els.chapterSelect.value = String(state.chapterIndex);
+      document.title = `${chapter.title} — ${volume.title}`;
+      updateNav(); savePosition();
+      els.liveRegion.textContent = `${chapter.title || "Capítulo"}. ${volume.title}.`;
+
+      requestAnimationFrame(() => {
+        if (restoreScroll) {
+          const saved = Number(localStorage.getItem(positionKey("scroll")) || 0);
+          window.scrollTo({ top: saved, behavior: "instant" });
+        } else window.scrollTo({ top: 0, behavior: "instant" });
+        updateProgress();
+      });
+    }
+
+    function getFlatPosition() {
+      let flat = 0;
+      for (let v = 0; v < library.volumes.length; v++) {
+        for (let c = 0; c < library.volumes[v].chapters.length; c++) {
+          if (v === state.volumeIndex && c === state.chapterIndex) return { flat, total: totalChapters() };
+          flat++;
+        }
+      }
+      return { flat: 0, total: totalChapters() };
+    }
+    function chapterAtOffset(offset) {
+      const { flat, total } = getFlatPosition(); const target = flat + offset;
+      if (target < 0 || target >= total) return null;
+      let n = 0;
+      for (let v = 0; v < library.volumes.length; v++) for (let c = 0; c < library.volumes[v].chapters.length; c++) {
+        if (n === target) return { v, c, chapter: library.volumes[v].chapters[c] }; n++;
+      }
+      return null;
+    }
+    function updateNav() {
+      const prev = chapterAtOffset(-1), next = chapterAtOffset(1);
+      [els.prevBtn, els.bottomPrev].forEach(el => el.disabled = !prev);
+      [els.nextBtn, els.bottomNext].forEach(el => el.disabled = !next);
+      els.bottomPrevTitle.textContent = prev ? prev.chapter.title : "Início da biblioteca";
+      els.bottomNextTitle.textContent = next ? next.chapter.title : "Fim da biblioteca";
+    }
+    function moveChapter(offset) {
+      const target = chapterAtOffset(offset); if (!target) return;
+      state.volumeIndex = target.v; state.chapterIndex = target.c;
+      fillChapterSelect(); renderSidebar(); renderChapter({ restoreScroll: false });
+    }
+    function positionKey(suffix) {
+      const chapter = currentChapter(); const id = chapter?.id || `${state.volumeIndex}:${state.chapterIndex}`;
+      return `${storageKey}:chapter:${id}:${suffix}`;
+    }
+    function savePosition() {
+      localStorage.setItem(storageKey + ":position", JSON.stringify({ volumeIndex: state.volumeIndex, chapterIndex: state.chapterIndex }));
+    }
+    function restorePosition() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey + ":position") || "null"); if (!saved) return;
+        const v = clamp(Number(saved.volumeIndex) || 0, 0, Math.max(0, library.volumes.length - 1));
+        const cMax = Math.max(0, (library.volumes[v]?.chapters?.length || 1) - 1);
+        state.volumeIndex = v; state.chapterIndex = clamp(Number(saved.chapterIndex) || 0, 0, cMax);
+      } catch {}
+    }
+
+    function updateProgress() {
+      const root = document.documentElement;
+      const max = Math.max(1, root.scrollHeight - window.innerHeight);
+      const chapterPct = clamp((window.scrollY / max) * 100, 0, 100);
+      els.progressBar.style.width = chapterPct.toFixed(2) + "%";
+      localStorage.setItem(positionKey("scroll"), String(window.scrollY));
+
+      const { flat, total } = getFlatPosition();
+      const overall = total > 0 ? ((flat + chapterPct / 100) / total) * 100 : 0;
+      els.progressLabel.textContent = `${Math.round(overall)}% da obra`;
+      els.progressLabel.setAttribute("aria-label", `${Math.round(chapterPct)} por cento deste capítulo; ${Math.round(overall)} por cento da obra`);
+    }
+
+    let scrollTimer = null;
+    window.addEventListener("scroll", () => {
+      updateProgress(); clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => localStorage.setItem(positionKey("scroll"), String(window.scrollY)), 120);
+    }, { passive: true });
+
+    function openNav() { document.body.classList.add("nav-open"); }
+    function closeNav() { document.body.classList.remove("nav-open"); }
+    els.menuBtn.addEventListener("click", openNav); els.scrim.addEventListener("click", closeNav);
+
+    els.volumeSelect.addEventListener("change", () => {
+      state.volumeIndex = Number(els.volumeSelect.value) || 0; state.chapterIndex = 0;
+      fillChapterSelect(); renderSidebar(); renderChapter({ restoreScroll: false });
+    });
+    els.chapterSelect.addEventListener("change", () => {
+      state.chapterIndex = Number(els.chapterSelect.value) || 0; renderSidebar(); renderChapter({ restoreScroll: false });
+    });
+    els.glossaryClose.addEventListener("click", closeGlossary);
+    els.supportBtn.addEventListener("click", openSupport);
+    els.supportClose.addEventListener("click", closeSupport);
+    els.supportModal.addEventListener("click", event => {
+      if (event.target === els.supportModal) closeSupport();
+    });
+    els.supportPixCopy.addEventListener("click", () => copyPix(els.supportPixStatus, els.supportPixCopy));
+    els.volumePixCopy.addEventListener("click", () => copyPix(els.volumePixStatus, els.volumePixCopy));
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        closeGlossary();
+        closeSupport();
+      }
+    });
+    [els.prevBtn, els.bottomPrev].forEach(el => el.addEventListener("click", () => moveChapter(-1)));
+    [els.nextBtn, els.bottomNext].forEach(el => el.addEventListener("click", () => moveChapter(1)));
+    els.searchInput.addEventListener("input", () => { state.search = els.searchInput.value; renderSidebar(); });
+
+    const themes = ["paper","light","sepia","dark","night","contrast"];
+    els.themeBtn.addEventListener("click", () => {
+      const i = themes.indexOf(state.theme); state.theme = themes[(i + 1) % themes.length];
+      applyAppearance(); saveAppearance();
+    });
+    els.themeSelect.addEventListener("change", () => { state.theme = els.themeSelect.value; applyAppearance(); saveAppearance(); });
+    els.fontSelect.addEventListener("change", () => { state.fontFamily = els.fontSelect.value; applyAppearance(); saveAppearance(); });
+
+    els.appearanceBtn.addEventListener("click", event => { event.stopPropagation(); els.appearancePanel.hidden = !els.appearancePanel.hidden; });
+    els.appearancePanel.addEventListener("click", event => event.stopPropagation());
+    document.addEventListener("click", () => { els.appearancePanel.hidden = true; });
+
+    els.fontMinus.addEventListener("click", () => { state.fontSize = clamp(state.fontSize - 1, 14, 32); applyAppearance(); saveAppearance(); });
+    els.fontReset.addEventListener("click", () => { state.fontSize = 19; applyAppearance(); saveAppearance(); });
+    els.fontPlus.addEventListener("click", () => { state.fontSize = clamp(state.fontSize + 1, 14, 32); applyAppearance(); saveAppearance(); });
+    els.widthNarrow.addEventListener("click", () => { state.readerWidth = 620; applyAppearance(); saveAppearance(); });
+    els.widthNormal.addEventListener("click", () => { state.readerWidth = 780; applyAppearance(); saveAppearance(); });
+    els.widthWide.addEventListener("click", () => { state.readerWidth = 960; applyAppearance(); saveAppearance(); });
+    els.lineMinus.addEventListener("click", () => { state.lineHeight = clamp(Number((state.lineHeight - .08).toFixed(2)), 1.35, 2.3); applyAppearance(); saveAppearance(); });
+    els.lineReset.addEventListener("click", () => { state.lineHeight = 1.82; applyAppearance(); saveAppearance(); });
+    els.linePlus.addEventListener("click", () => { state.lineHeight = clamp(Number((state.lineHeight + .08).toFixed(2)), 1.35, 2.3); applyAppearance(); saveAppearance(); });
+    els.paraMinus.addEventListener("click", () => { state.paragraphGap = clamp(Number((state.paragraphGap - .12).toFixed(2)), .6, 2.2); applyAppearance(); saveAppearance(); });
+    els.paraReset.addEventListener("click", () => { state.paragraphGap = 1.22; applyAppearance(); saveAppearance(); });
+    els.paraPlus.addEventListener("click", () => { state.paragraphGap = clamp(Number((state.paragraphGap + .12).toFixed(2)), .6, 2.2); applyAppearance(); saveAppearance(); });
+    els.alignLeft.addEventListener("click", () => { state.align = "left"; applyAppearance(); saveAppearance(); });
+    els.alignJustify.addEventListener("click", () => { state.align = "justify"; applyAppearance(); saveAppearance(); });
+
+    function bindToggle(el, key) {
+      el.addEventListener("change", () => { state[key] = el.checked; applyAppearance(); saveAppearance(); });
+    }
+    bindToggle(els.detailsToggle, "showDetails");
+    bindToggle(els.speakersToggle, "showSpeakers");
+    bindToggle(els.indentToggle, "indent");
+    bindToggle(els.largeUiToggle, "largeUi");
+    bindToggle(els.motionToggle, "reduceMotion");
+    bindToggle(els.focusToggle, "focusMode");
+
+    document.addEventListener("keydown", event => {
+      const tag = event.target?.tagName?.toLowerCase();
+      const typing = tag === "input" || tag === "select" || tag === "textarea" || event.target?.isContentEditable;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault(); openNav(); els.searchInput.focus(); return;
+      }
+      if (typing) return;
+      if (event.altKey && event.key === "ArrowLeft") { event.preventDefault(); moveChapter(-1); return; }
+      if (event.altKey && event.key === "ArrowRight") { event.preventDefault(); moveChapter(1); return; }
+      if (event.key === "ArrowLeft" && event.shiftKey) { event.preventDefault(); moveChapter(-1); return; }
+      if (event.key === "ArrowRight" && event.shiftKey) { event.preventDefault(); moveChapter(1); return; }
+      if (event.key === "+" || event.key === "=") { state.fontSize = clamp(state.fontSize + 1,14,32); applyAppearance(); saveAppearance(); return; }
+      if (event.key === "-") { state.fontSize = clamp(state.fontSize - 1,14,32); applyAppearance(); saveAppearance(); return; }
+      if (event.key.toLowerCase() === "f") { state.focusMode = !state.focusMode; applyAppearance(); saveAppearance(); return; }
+      if (event.key.toLowerCase() === "t") { const i=themes.indexOf(state.theme); state.theme=themes[(i+1)%themes.length]; applyAppearance(); saveAppearance(); return; }
+      if (event.key === "Escape") { closeNav(); els.appearancePanel.hidden = true; if (state.focusMode) { state.focusMode=false; applyAppearance(); saveAppearance(); } }
+    });
+
+    function init() {
+      applyAppearance();
+      configureSupport();
+      const volumes = library.volumes || [];
+      if (Array.isArray(library.collections) && library.collections.length) {
+        const actualVolumes = library.collections.reduce(
+          (n, collection) => n + (collection.volumes?.length || 0), 0
+        );
+        els.libraryMeta.textContent =
+          `${library.collections.length} seções · ${actualVolumes} volumes · ${totalChapters()} capítulos`;
+      } else {
+        els.libraryMeta.textContent =
+          volumes.length ? `${volumes.length} volumes · ${totalChapters()} capítulos` : "Leitor local autocontido";
+      }
+
+      if (!volumes.length) {
+        els.volumeSelect.innerHTML = "<option>Sem volumes</option>";
+        els.chapterSelect.innerHTML = "<option>Sem capítulos</option>";
+        els.emptyState.hidden = false; els.chapterView.hidden = true; els.loading.classList.add("hide"); return;
+      }
+
+      restorePosition(); fillSelectors(); renderSidebar(); renderChapter({ restoreScroll: true });
+      window.setTimeout(() => els.loading.classList.add("hide"), 120);
+    }
+
+    init();
+  })();
+  </script>
+</body>
+</html>

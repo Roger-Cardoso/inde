@@ -29,6 +29,7 @@ void WritingWorkspace::set_focus_mode(bool focused) {
   document_menu_button_.set_visible(!focused);
   if (focused && tools_visible_) toggle_tools();
   if (current_document_ && page_stack_.get_visible_child_name()=="editor") focus_common_sheet();
+  refresh_editor_chrome();
 }
 
 void WritingWorkspace::review_document(const std::string &id) {
@@ -63,6 +64,13 @@ void WritingWorkspace::open_document(const std::string &id) {
     const auto value = service_.writing().document(id);
     if (!value)
       throw std::runtime_error("Documento não encontrado");
+    // Re-selecting the current manuscript is not a new document session.
+    // Keep the full comparison so external changes still follow normal reload.
+    if(current_document_ && object_editor_ && page_stack_.get_visible_child_name()=="editor" &&
+        project::same_document_state(*current_document_,*value,true)) {
+      remember_document_position();focus_common_sheet();return;
+    }
+    remember_document_position();
     reset_editor_visibility();
     reset_document_objects();
     current_document_ = value;

@@ -2,6 +2,7 @@
 #include "inde/project/document_state.hpp"
 #include "inde/ui/main_window.hpp"
 #include "main_window_smoke.hpp"
+#include "project_file_test_fixture.hpp"
 #include "object_math_native.hpp"
 #include "object_native_probe.hpp"
 #include "object_native_ui.hpp"
@@ -75,7 +76,18 @@ bool visible_text(Gtk::Widget &w, const std::string &text) {
   return false;
 }
 template <class T> T &widget(Gtk::Widget &w, const std::string &name) {
-  auto *v = dynamic_cast<T *>(find(w, name));
+  auto *found=find(w,name);
+  // Reused command widgets now belong to the Writing ribbon/document menu.
+  if(!found && dynamic_cast<inde::ui::ObjectDocumentEditor *>(&w)) {
+    auto *top=&w;while(top->get_parent())top=top->get_parent();found=find(*top,name);
+    if(!found)if(auto *menu=dynamic_cast<Gtk::MenuButton *>(find(*top,"editor-document-menu")))
+      if(auto *popup=menu->get_popover()) {
+        found=find(*popup,name);
+        if(!found)if(auto *history=dynamic_cast<Gtk::MenuButton *>(find(*popup,"editor-object-history")))
+          if(auto *nested=history->get_popover())found=find(*nested,name);
+      }
+  }
+  auto *v = dynamic_cast<T *>(found);
   if (!v)
     throw std::runtime_error("Controle nativo ausente: " + name);
   return *v;
@@ -134,7 +146,7 @@ std::size_t math_widgets(Gtk::Widget &w) {
 int run_object_window_smoke(const Glib::RefPtr<Gtk::Application> &app,
                             const std::filesystem::path &project,
                             const std::filesystem::path &picture) {
-  std::string id, original, revised_body;
+  std::string id, original, revised_body, original_anchor_id;
   std::vector<std::string> paragraph_ids;
   try {
     inde::application::ProjectService service;
@@ -152,6 +164,7 @@ int run_object_window_smoke(const Glib::RefPtr<Gtk::Application> &app,
     d.formatting = {{inde::project::DocumentTextStyle::Bold, 0, 3, {}}};
     d.anchors = {{inde::project::new_uuid(), "Segundo parágrafo",
                   d.paragraphs.rows[1].start, d.paragraphs.rows[1].start + 2}};
+    original_anchor_id=d.anchors.front().id;
     d = service.writing().update_document(d);
     id = d.id;
     original = inde::persistence::encode_document_snapshot(d);
@@ -163,6 +176,7 @@ int run_object_window_smoke(const Glib::RefPtr<Gtk::Application> &app,
     return 1;
   }
   auto png = Gdk::Pixbuf::create(Gdk::Colorspace::RGB, false, 8, 160, 80);
+  const auto packet = inde::project_file::testing::packet_for(project);
   png->fill(0x4b8d78ff);
   const auto image = picture.parent_path() / "figura-teste-gtk.png";
   std::filesystem::create_directories(picture.parent_path());
@@ -185,16 +199,13 @@ int run_object_window_smoke(const Glib::RefPtr<Gtk::Application> &app,
       capture_native(*main, picture.parent_path() / "gtk-editor-equacao.png");
     });
     steps.push_back([&] {
-      need(!Probe::tools_open(*objects),
-           "Lateral permaneceu aberta durante edição");
-      need(widget<Gtk::ScrolledWindow>(*objects, "native-edit-scroll")
-                       .get_width() *
-                   10 >=
-               objects->get_width() * 7,
-           "Área de edição espremida pela lateral");
-      need(widget<Gtk::Box>(*objects, "native-editor-surface").get_width() >=
-               600,
-           "Formulário sem largura útil para edição");
+      need(Probe::tools_open(*objects), "Formulário lateral não ficou acessível");
+      need(widget<Gtk::ScrolledWindow>(*objects,"native-sheet-scroll").get_mapped(),
+           "Formulário substituiu a folha compartilhada");
+      need(widget<Gtk::Box>(*objects, "native-editor-surface").get_width() >= 280,
+           "Formulário lateral sem largura útil");
+      need(widget<Gtk::Button>(*objects,"native-cancel").get_mapped(),
+           "Cancelar não está acessível durante a edição");
       click(*objects, "native-apply");
     });
   };
@@ -868,7 +879,7 @@ int run_object_window_smoke(const Glib::RefPtr<Gtk::Application> &app,
   });
   app->signal_activate().connect([&] {
     std::cerr << "GTK probe: criando janela principal; Objetos ainda fechado\n";
-    main = std::make_unique<inde::ui::MainWindow>(project);
+    main = std::make_unique<inde::ui::MainWindow>(packet);
     std::cerr
         << "GTK probe: janela principal construída; Objetos ainda fechado\n";
     app->add_window(*main);
@@ -887,6 +898,9 @@ int run_object_window_smoke(const Glib::RefPtr<Gtk::Application> &app,
             if (!capture_error.empty())
               throw std::runtime_error(capture_error);
             if (capture_pending)
+              return true;
+            if (!inde::project_file::testing::adopted(*main, packet) ||
+                inde::project_file::testing::busy(*main))
               return true;
             if (stage == 0) {
               std::function<inde::ui::WritingWorkspace *(Gtk::Widget &)>
@@ -921,6 +935,10 @@ int run_object_window_smoke(const Glib::RefPtr<Gtk::Application> &app,
             locate(*main);
             if (stage == 2) {
               main->lookup_action("save-project")->activate();
+              stage = 20;
+              return true;
+            }
+            if (stage == 20) {
               auto *parent = objects->get_parent();
               while (parent &&
                      !dynamic_cast<inde::ui::WritingWorkspace *>(parent))
@@ -997,7 +1015,7 @@ int run_object_window_smoke(const Glib::RefPtr<Gtk::Application> &app,
               for (auto *window : app->get_windows())
                 need(window == main.get(), "Editor abriu outra janela");
               result = 0;
-              app->quit();
+              main->close();
               return false;
             }
             if (!steps.empty()) {
@@ -1023,17 +1041,17 @@ int run_object_window_smoke(const Glib::RefPtr<Gtk::Application> &app,
   main.reset();
   if (result == 0) {
     inde::application::ProjectService check;
-    check.open(project);
+    const auto confirmed = inde::project_file::testing::readback(packet, project.parent_path() / "Confirmado.inde");
+    check.open(confirmed);
     const auto saved = *check.writing().document(id);
     need(saved.content == revised_body,
          "Editor original não gravou o texto compartilhado");
     need(!saved.formatting.empty(), "Formatação original perdida");
-    need(saved.anchors.size() == 1 &&
-             saved.anchors[0].label == "Segundo parágrafo",
+    need(std::count_if(saved.anchors.begin(),saved.anchors.end(),[&](const auto &anchor){return anchor.id==original_anchor_id && anchor.label=="Segundo parágrafo";}) == 1,
          "Âncora original perdida");
     need(saved.paragraphs.rows[0].id == paragraph_ids[0],
          "Identidade original perdida");
-    std::ifstream capture(project / "documents/composed" / id /
+    std::ifstream capture(confirmed / "documents/composed" / id /
                           "origem-documento.json");
     const std::string frozen((std::istreambuf_iterator<char>(capture)), {});
     need(frozen == original, "Proveniência original alterada");

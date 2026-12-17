@@ -18,14 +18,28 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --yes build-essential cmake ninja-build pkg-config \
-            libgtkmm-4.0-dev libsqlite3-dev uuid-dev libicu-dev libhunspell-dev \
-            libenchant-2-2 hunspell-pt-br xauth xvfb libfontconfig-dev
-      - name: Build the special edition
-        run: sh Preparar-INDE-especial.sh
-      - name: Run integration tests
-        env:
-          GSK_RENDERER: cairo
-          LIBGL_ALWAYS_SOFTWARE: "1"
-          GTK_A11Y: none
-        run: xvfb-run -a python3 -m unittest discover -s tests -v
+          sudo apt-get install --yes build-essential cmake ninja-build pkg-config zip \
+            libgtkmm-4.0-dev libsoup-3.0-dev libsecret-1-0 libsqlite3-dev uuid-dev \
+            libicu-dev libhunspell-dev libenchant-2-2 hunspell-pt-br libfontconfig-dev \
+            xvfb xauth xdotool xfwm4 dbus-x11 x11-xkb-utils imagemagick \
+            shared-mime-info desktop-file-utils python3-gi libgtk-3-bin
+      - name: Restore verified mandatory resources and pinned source
+        run: |
+          python3 scripts/manutencao/restaurar-recursos-release.py
+          python3 verificar_base.py --extrair
+          python3 verificar_base.py --integrado --extrair
+      - name: Configure and build the approved native release
+        run: |
+          cmake -S cpp -B build-nativo -G Ninja -DCMAKE_BUILD_TYPE=Release -DINDE_BUILD_CORE_TESTS=ON
+          cmake --build build-nativo --parallel 2 --target inde inde_web_bridge inde_implementation_demo inde_narrative_composition_tests inde_formula_entity_tests inde_formula_group_tests inde_editor_composed_search_tests inde_text_prediction_tests inde_text_prediction_vocabulary_tests inde_inline_popup_tests
+      - name: Check focused core regressions and offline model
+        run: |
+          ctest --test-dir build-nativo -R '^(inde_narrative_composition_tests|inde_formula_entity_tests|inde_formula_group_tests|inde_editor_composed_search_tests|inde_text_prediction_tests|inde_text_prediction_vocabulary_tests|inde_inline_popup_tests)$' --output-on-failure
+          python3 tests/project_file/test_prediction_model.py -v
+          python3 tests/test_release_resources.py -v
+      - name: Check F2, middle click, continuity and project isolation
+        run: |
+          xvfb-run -a -s '-screen 0 1600x1200x24' dbus-run-session -- sh -c 'xfwm4 --compositor=off >/tmp/inde-wm-navigation.log 2>&1 & python3 tests/project_file/test_native_focused_navigation.py "$RUNNER_TEMP/navigation" --extended'
+      - name: Check page geometry, local tools and mouse workflow
+        run: |
+          xvfb-run -a -s '-screen 0 1600x1200x24' dbus-run-session -- sh -c 'xfwm4 --compositor=off >/tmp/inde-wm-layout.log 2>&1 & python3 tests/project_file/test_native_page_structure.py "$RUNNER_TEMP/layout" --extended'

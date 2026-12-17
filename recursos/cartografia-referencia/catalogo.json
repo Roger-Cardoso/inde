@@ -1,0 +1,111 @@
+{
+  "format": "inde.local-cartographic-references.v1",
+  "body": "earth",
+  "status": "bundled_required",
+  "packages": [
+    {
+      "id": "tiny-world-expanded",
+      "manifest_sha256": "7f279240cbbe5156f3c1a52adff9fa6721ca4a31fa821ac05dedc8523c86ee4e",
+      "source_bytes": 435131122
+    },
+    {
+      "id": "tiny-world-boundaries",
+      "manifest_sha256": "1bd8568869cd584c9e29207469a1584db35c5378fe2ab6cabed048c9824a1d99",
+      "source_bytes": 132493698
+    },
+    {
+      "id": "tiny-world-biomes",
+      "manifest_sha256": "04ee9575acc52d80b5efd7e9eb0c9119b3c6eb8a5f95254b378e764f6114acd3",
+      "source_bytes": 26809367
+    },
+    {
+      "id": "tiny-world-depths",
+      "manifest_sha256": "38d9fa34d1fab21bf1b81af4ddcec098f85cde23d1e4d0ee1e33cd659e7953f0",
+      "source_bytes": 9052751
+    },
+    {
+      "id": "tiny-world-relief",
+      "manifest_sha256": "d51e23e7f32cdb79bf10650c86f469c21c2d53dedfac78521015e17eb06bd86e",
+      "source_bytes": 126589746
+    },
+    {
+      "id": "tiny-world-hydro",
+      "manifest_sha256": "be44711734adfe47b756fffad5cc9bc0cd0cd8a8214dad80d0b3b921fd9f6e10",
+      "source_bytes": 478716042
+    }
+  ],
+  "models": [
+    {
+      "id": "boundaries",
+      "name": "Terra — Fronteiras internas",
+      "description": "378 conjuntos; ADM1 em 198 países/territórios e ADM2 em 180; datas variáveis, ADM2 não equivale sempre a município.",
+      "packages": [
+        "tiny-world-boundaries"
+      ],
+      "reference_bytes": 132493698
+    },
+    {
+      "id": "biomes",
+      "name": "Terra — Biomas e ecorregiões",
+      "description": "RESOLVE Ecoregions 2017; 846 ecorregiões em 14 biomas e um registro não classificado. Não é cobertura atual do solo.",
+      "packages": [
+        "tiny-world-biomes"
+      ],
+      "reference_bytes": 26809367
+    },
+    {
+      "id": "depths",
+      "name": "Terra — Profundidades oceânicas",
+      "description": "38.544 segmentos de isolinha; grade agregada de 2 minutos de arco; não consulta profundidade arbitrária.",
+      "packages": [
+        "tiny-world-depths"
+      ],
+      "reference_bytes": 9052751
+    },
+    {
+      "id": "places",
+      "name": "Terra — Localidades",
+      "description": "5.001.074 localidades GeoNames com carregamento regional. A conversão não preservou geonameid.",
+      "packages": [
+        "tiny-world-expanded"
+      ],
+      "reference_bytes": 435131122
+    },
+    {
+      "id": "relief",
+      "name": "Terra — Relevo terrestre",
+      "description": "ETOPO 2022; curvas positivas a partir de 250 m. O pacote não inclui DEM consultável.",
+      "packages": [
+        "tiny-world-relief"
+      ],
+      "reference_bytes": 126589746
+    },
+    {
+      "id": "hydro",
+      "name": "Terra — Rios e lagos",
+      "description": "RiverATLAS e HydroLAKES; rede modelada com IDs e relações de jusante, sem garantia de água permanente.",
+      "packages": [
+        "tiny-world-hydro"
+      ],
+      "reference_bytes": 478716042
+    },
+    {
+      "id": "integrated",
+      "name": "Terra — composição de camadas",
+      "description": "Camadas ativadas por escolha; a abertura começa somente com a base e localidades. Mesmas coordenadas geográficas entre vistas.",
+      "packages": [
+        "tiny-world-expanded",
+        "tiny-world-boundaries",
+        "tiny-world-biomes",
+        "tiny-world-depths",
+        "tiny-world-relief",
+        "tiny-world-hydro"
+      ],
+      "reference_bytes": 1208792726
+    }
+  ],
+  "authorial_geometry_editing": false,
+  "narrative_entity_binding": false,
+  "source_copying": true,
+  "data_root": "mapas"
+}

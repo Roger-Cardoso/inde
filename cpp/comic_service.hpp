@@ -1,6 +1,7 @@
 #pragma once
 #include "comic_model.hpp"
 #include "publication_service.hpp"
+#include <functional>
 namespace inde::comic {
 struct Prepared {
   std::string id, comic_id, site_id, payload, payload_hash;
@@ -13,6 +14,9 @@ public:
   std::vector<Book> books(bool removed = false) const;
   Book book(const std::string &) const;
   Book save(Book, std::int64_t expected);
+  // Value-only request. The returned work owns its project and book; it never
+  // accesses this Service, its publication owner, or GTK. Execute once.
+  std::function<Book()> prepare_save(Book, std::int64_t expected) const;
   Book retire(const std::string &, std::int64_t expected, bool removed);
   Prepared prepare(const std::string &comic_id, const std::string &site_id,
                    std::int64_t expected_comic, std::int64_t expected_site,

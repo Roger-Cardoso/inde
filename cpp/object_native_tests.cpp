@@ -1,4 +1,5 @@
 #include "inde/application/document_edit_session.hpp"
+#include "inde/application/narrative_sections.hpp"
 #include "inde/application/project_service.hpp"
 #include "inde/persistence/document_snapshot.hpp"
 #include "inde/persistence/sqlite_database.hpp"
@@ -117,6 +118,27 @@ int main() {
     // Live Writing binding adopts complete canonical edits while the original
     // capture remains immutable; object undo cannot resurrect stale body text.
     {
+      auto sectioned=inde::application::ensure_narrative_section(d,inde::project::utf8_character_count(d.content));
+      const auto id=sectioned.semantics.annotations.back().id;
+      Session s(root/"narrative-objects",owner,sectioned,inde::objects::pilot::DocumentBinding::Live);
+      auto state=op(s,"create_equation",{{"before",""},{"source","x^2"},{"mode","block"},{"label","Vinculada"},{"narrative_section",id},{"narrative_offset",static_cast<std::int64_t>(inde::project::utf8_character_count(d.content))}});
+      const auto occurrence=state.at("selection").as_string();
+      auto current=s.current_document();
+      check(inde::project::NarrativeIndex(current.anchors,current.semantics).sections().back().objects==std::vector<std::string>{occurrence},"Created equation lost narrative ownership");
+      op(s,"undo");current=s.current_document();
+      check(inde::project::NarrativeIndex(current.anchors,current.semantics).sections().back().objects.empty(),"Object undo retained a false membership");
+      op(s,"redo");current=s.current_document();
+      check(inde::project::NarrativeIndex(current.anchors,current.semantics).sections().back().objects==std::vector<std::string>{occurrence},"Object redo lost membership");
+      const auto rejected=s.request(V::Object{{"op","create_equation"},{"expected",view(s).at("revision")},{"before",""},{"source","y"},{"mode","block"},{"label","Fora"},{"narrative_section",id},{"narrative_offset",0}});
+      check(!rejected.at("accepted").as_boolean() && view(s).at("equations").as_array().size()==1,"Out-of-jurisdiction object mutation was accepted");
+      const auto position=static_cast<std::int64_t>(inde::project::utf8_character_count(d.content));
+      op(s,"create_table_sized",{{"before",""},{"title","Tabela vinculada"},{"header",true},{"rows",2},{"columns",2},{"narrative_section",id},{"narrative_offset",position}});
+      op(s,"create_formula",{{"before",""},{"name","HP"},{"source","declara HP = 100\nresultado HP"},{"table",""},{"cell",""},{"prefix",""},{"suffix",""},{"narrative_section",id},{"narrative_offset",position}});
+      current=s.current_document();
+      check(inde::project::NarrativeIndex(current.anchors,current.semantics).sections().back().objects.size()==3,"Tables or formula objects lost section membership");
+      op(s,"save");
+    }
+    {
       const auto livefolder = root / "Live.inde";
       fs::create_directory(livefolder);
       const auto live = livefolder / "composition";
@@ -201,6 +223,31 @@ int main() {
       const std::string captured(
           (std::istreambuf_iterator<char>(original_file)), {});
       check(captured == original, "live changed immutable provenance");
+    }
+    // A new paragraph may be anchored before the SECOND member of a visual
+    // row whose order differs from author order. Adopting prose must keep the
+    // two unaffected objects together, including source undo/redo and reopen.
+    {
+      const auto live=root/"paired-owner-adoption";
+      std::string pair;
+      auto pasted=inde::application::replace_selection({d,{}},0,inde::project::utf8_character_count(d.content),"Novo.\n\nOutro.\nFinal.").document;
+      { Session s(live,owner,d,inde::objects::pilot::DocumentBinding::Live);
+      auto st=op(s,"create_table_sized",{{"before",""},{"title","Preservada"},{"rows",2},{"columns",2},{"header",true}});
+      const auto table=st.at("selection").as_string();
+      st=op(s,"create_equation",{{"before",""},{"source","x^2"},{"mode","block"},{"label","Preservada"}});
+      const auto equation=st.at("selection").as_string();
+      st=op(s,"place_beside",{{"id",equation},{"other",table},{"side","left"}});
+      pair=inde::persistence::json::serialize(st.at("rows"));
+      s.synchronize_document(pasted);
+      check(inde::persistence::json::serialize(view(s).at("rows"))==pair,"Owner replacement split unaffected object row");
+      auto trimmed=inde::application::replace_selection({pasted,{}},6,7,"").document;
+      for(int i=0;i<3;++i){
+        s.synchronize_document(trimmed);s.synchronize_document(pasted);
+        check(inde::persistence::json::serialize(view(s).at("rows"))==pair,"Source undo/redo lost object row identity");
+      }
+      op(s,"save"); }
+      Session reopened(live,owner,pasted,inde::objects::pilot::DocumentBinding::Live);
+      check(inde::persistence::json::serialize(view(reopened).at("rows"))==pair,"Reopen lost object row identity");
     }
     // Many object-history entries may share the same owner snapshot. Adopting
     // an edit must preserve every style step without resurrecting stale text.

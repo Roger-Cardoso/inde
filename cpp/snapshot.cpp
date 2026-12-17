@@ -1,4 +1,9 @@
 #include "snapshot_model.hpp"
+#include "editorial_production.hpp"
+#include "pages_transport.hpp"
+#include "publication_preview.hpp"
+#include "comic_package.hpp"
+#include "literary_site.hpp"
 // PUB-01: snapshot from the accepted INDE services and WorkProduction.
 #include "inde/application/project_service.hpp"
 #include "inde/application/text_semantic_service.hpp"
@@ -82,7 +87,7 @@ void demo(const fs::path &output) {
   application::ProductionOptions options;
   options.profile = application::ProductionProfile::Reading;
   options.author = "Autoria de demonstração INDE";
-  const auto production = application::prepare_work_production(service.current()->manifest().project_id,
+  const auto production = editorial::prepare(service,
     structure->id,work,service.structural_nodes_for_work(work.id),service.writing().documents(),choices,options);
   const auto document = snapshot(production,{mara});
   A selected;
@@ -134,9 +139,9 @@ void refresh_copy(const fs::path &root) {
     entities.push_back(*entity);
   }
   application::ProductionOptions options; options.profile=application::ProductionProfile::Reading;
-  const auto production=application::prepare_work_production(service.current()->manifest().project_id,
-    selection.at("structure").as_string(),*work,service.structural_nodes_for_work(work->id),service.writing().documents(),choices,options);
-  const auto result=snapshot(production,entities);
+  const auto production=editorial::prepare(service,
+    selection.at("structure").as_string(),*work,service.structural_nodes_for_work(work->id,selection.at("structure").as_string()),service.writing().documents(),choices,options);
+  const auto result=snapshot(production,entities,service.current()->path());
   service.close();
   std::ofstream output(root / "retrato.json",std::ios::binary|std::ios::trunc);
   output<<persistence::json::serialize(result,true)<<'\n';output.close();
@@ -150,6 +155,27 @@ void import_literature_work(const fs::path &,const fs::path &);
 void prepare_literature_work(const fs::path &);
 int main(int argc, char **argv) {
   try {
+    if (argc == 6 && std::string_view(argv[1]) == "--gerar-literario") {
+      std::cout << publication::generate_literary_site(
+          fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5]) << '\n';
+      return 0;
+    }
+    if (argc == 5 && std::string_view(argv[1]) == "--gerar-comic") {
+      publication::package_comic(fs::absolute(argv[2]), fs::absolute(argv[3]), argv[4]);
+      return 0;
+    }
+    if (argc == 4 && std::string_view(argv[1]) == "--servir-previa") {
+      publication::serve_preview(fs::absolute(argv[2]), fs::absolute(argv[3]));
+      return 0;
+    }
+    if (argc == 3 && std::string_view(argv[1]) == "--reabrir-previa") {
+      publication::reopen_preview(fs::absolute(argv[2]));
+      return 0;
+    }
+    if (argc == 7 && std::string_view(argv[1]) == "--pages") {
+      std::cout << publication::pages_operation(argv[2], fs::absolute(argv[3]), argv[4], argv[5], argv[6]) << '\n';
+      return 0;
+    }
     if(argc==4 && std::string(argv[1])=="--importar-obra-literature"){import_literature_work(fs::absolute(argv[2]),fs::absolute(argv[3]));return 0;}
     if(argc==4 && std::string(argv[1])=="--importar-literature"){import_literature(fs::absolute(argv[2]),fs::absolute(argv[3]));return 0;}
     if (argc != 3) throw std::runtime_error("Uso: inde_web_bridge --demo PASTA_NOVA | --snapshot-copia COPIA_MARCADA");

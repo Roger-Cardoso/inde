@@ -26,6 +26,11 @@ using PersistenceHook = std::function<void(std::string_view, PersistenceStage)>;
 // P2-C/D add auxiliary working recovery, without a canonical project writer.
 class Session final {
 public:
+  // Public, static reading projection. Opens the native workspace read-only;
+  // never exports editor history, retired objects, formula sources or drafts.
+  [[nodiscard]] static persistence::json::Value publication_snapshot(
+      const std::filesystem::path &workspace, const std::string &project_id,
+      const project::Document &);
   // Read-only proof for legacy publication: no objects/presentation may be
   // silently discarded merely because Writing created a paragraph viewport.
   [[nodiscard]] static bool
@@ -46,6 +51,9 @@ public:
   // owner.
   void synchronize_document(const project::Document &);
   [[nodiscard]] project::Document current_document() const;
+  // Pure read of current authoring state, for output preparation. Never saves
+  // the project or evaluates mutating formula commands.
+  [[nodiscard]] persistence::json::Value output_snapshot() const;
   ~Session();
   Session(const Session &) = delete;
   Session &operator=(const Session &) = delete;

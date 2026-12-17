@@ -1,3 +1,4 @@
+#include "text_prediction_popup.hpp"
 #include "inde/ui/writing_workspace.hpp"
 #include "object_native_ui.hpp"
 #include "inde/ui/keyboard_commands.hpp"
@@ -50,6 +51,9 @@ void WritingWorkspace::install_keyboard(KeyboardCommands &keys) {
     try { flush_changes(); close_inline_suggestions(); composition_page_.refresh(); page_stack_.set_visible_child("compositions"); }
     catch (const std::exception &e) { show_error("Não foi possível abrir Montagens", e); }
   }});
+  add("narrative-next", "Novo parágrafo e nova seção", "<Control>Return", [this]{start_narrative_section();},document);
+  add("narrative-child", "Novo parágrafo e subseção", "<Control><Alt>Return", [this]{start_narrative_section(true);},document);
+  add("narrative-close", "Encerrar seção e continuar fora", "<Control><Shift>Return", [this]{leave_narrative_section();},document);
   add("tools", "Ferramentas do documento", "F4", [this] { toggle_tools(); }, document, true);
   add("undo", "Desfazer edição de texto", "<Control>z", [this] { undo(); }, document);
   add("redo", "Refazer edição de texto", "<Control><Shift>z", [this] { redo(); }, document);
@@ -71,6 +75,7 @@ void WritingWorkspace::install_keyboard(KeyboardCommands &keys) {
   add("clear-format", "Limpar formatação sem apagar marcações", "<Control><Shift>r", [this] { clear_text_formatting(); }, document);
   add("find", "Localizar no texto", "<Control>f", [this] { open_find(false); },document);
   add("replace", "Localizar e substituir…", "<Control>h", [this] { open_find(true); },document);
+  add("open-linked-entity", "Abrir elemento vinculado no Planejamento…", "<Alt>Return", [this] {try {const auto state=capture_edit_state();open_linked_entities(state.selection.cursor);}catch(const std::exception &e){signal_status_message_.emit(e.what());}},document);
   add("dictionary", "Consultar seleção no dicionário…", "<Control><Shift>d", [this] { show_semantic_dictionary(); }, [this,selection] {
     if (auto reason = selection(); !reason.empty()) return reason;
     Gtk::TextIter a,b; editor_.get_buffer()->get_selection_bounds(a,b);
@@ -85,8 +90,7 @@ void WritingWorkspace::install_keyboard(KeyboardCommands &keys) {
   add("mark", "Marcar tipo de trecho…", "<Control>m", [this] { edit_semantic_fields(); },selection);
   for(const auto &[id,label]:std::vector<std::pair<std::string,std::string>>{
       {"text","Especialização: texto e formatação"},{"semantic","Especialização: semântica"},
-      {"linguistic","Especialização: linguística"},{"structure","Especialização: estrutura"},
-      {"bindings","Especialização: vínculos narrativos"}})
+      {"structure","Especialização: estrutura"},{"composition","Especialização: composição"}})
     add("specialization-"+id,label,"",[this,id]{set_editor_specialization(id);},document,true);
   add("visibility","Visibilidade na mesma escrita…","",[this]{show_visibility_profiles();},document,true);
   add("show-all","Mostrar todo o texto nesta escrita","",[this]{show_all_editor_text();},document,true);
@@ -94,6 +98,7 @@ void WritingWorkspace::install_keyboard(KeyboardCommands &keys) {
   add("link-element", "Vincular elemento da história existente…", "<Control><Shift>l", [this] { show_text_entity(false); },selection);
   add("associate-part", "Associar seleção a parte da narrativa…", "<Control><Shift>b", [this] { show_narrative_association(); },selection);
   add("suggest", "Sugerir alteração…", "<Control><Shift>g", [this] { suggest_editorial_change(); },selection);
+  add("prediction-settings", "Previsões de escrita…", "", [this] { if(auto *owner=owner_window())show_prediction_settings(*owner,prediction_engine_); },document,true);
   add("inline", "Comandos inline…", "<Control><Shift>k", [this] { show_inline_commands(); },document);
   add("output", "Preparar saída do documento…", "<Control><Shift>e", [this] { export_document(); },document);
   add("layers", "Camadas e marcações…", "", [this] { show_semantic_layers(); },document);

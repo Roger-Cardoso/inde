@@ -6,6 +6,7 @@
     <title>A obra — __INDE_NOME__</title>
     <link rel="stylesheet" href="../css-global/global.css">
     <style>
+        [hidden]{display:none!important}
         /* --- ESTILOS ESPECÍFICOS DA ENCICLOPÉDIA --- */
         body { max-width: 1000px; } /* Override do global para leitura mais confortável */
 
@@ -142,7 +143,7 @@
         <section class="hero-obra">
             <div class="capa-container">
                 <img id="ui-capa" src="" alt="Capa Oficial" class="capa-oficial">
-                <a href="offline.html" download class="download-obra">↓ Baixar leitura offline</a>
+                <a id="ui-download-novel" href="leitor-autocontido.html" download class="download-obra">↓ Baixar leitor offline</a>
                 <a id="ui-btn-continuar" class="btn-ler" hidden>Continuar leitura</a>
                 <a id="ui-btn-ler" href="#" class="btn-ler">Ler Primeiro Capítulo</a>
             </div>
@@ -178,6 +179,7 @@
             </div>
         </section>
 
+        <section id="versoes-comic" aria-label="Ler em comic" hidden></section>
         <section id="reacoes" aria-label="Reações à obra" hidden></section>
         <div class="tabs-container">
             <button class="tab-btn active" onclick="abrirAba('aba-indice', this)">Capítulos</button>
@@ -236,6 +238,7 @@
                     fetch('dados/estrutura.json',{cache:'no-store'})
                 ]);
                 
+                if(!resInfo.ok || !resEstrutura.ok)throw Error('Os dados desta obra não foram encontrados no endereço publicado.');
                 infoGlobal = await resInfo.json();
                 estruturaGlobal = await resEstrutura.json();
 
@@ -266,7 +269,7 @@
 
             } catch (erro) {
                 console.error("Erro Crítico:", erro);
-                document.getElementById('ui-carregamento').innerHTML = `Erro ao carregar arquivos JSON. Verifique se executou o gerador Python.`;
+                document.getElementById('ui-carregamento').innerHTML = `Erro ao carregar arquivos JSON. Volte à biblioteca ou tente recarregar a página.`;
             }
         }
         
@@ -305,11 +308,16 @@
             itens.forEach((item,i)=>{if(i)metadados.append(elemento('span','•','meta-dot'));metadados.append(item);});
 
             if (estruturaGlobal.total_capitulos > 0) {
+                document.getElementById('ui-btn-ler').textContent = 'Ler novel · Primeiro capítulo';
                 document.getElementById('ui-btn-ler').href = Unilit.urlCapitulo(Unilit.capitulos(estruturaGlobal)[0]);
             } else {
                 document.getElementById('ui-btn-ler').style.display = 'none';
             }
 
+            document.getElementById('ui-download-novel').hidden = !estruturaGlobal.total_capitulos;
+            document.querySelector('.progresso-leitura').hidden = !estruturaGlobal.total_capitulos;
+            const comics=infoGlobal.comics||[],versoes=document.getElementById('versoes-comic');versoes.replaceChildren();versoes.hidden=!comics.length;
+            if(comics.length){versoes.append(elemento('h2','Ler em comic'));for(const comic of comics){const link=elemento('a',comic.titulo+' · '+comic.quadros+' quadros','btn-ler');link.href=comic.url_publica;link.dataset.comic= comic.id;versoes.append(link);}}
             const tags=document.getElementById('ui-tags');tags.replaceChildren();
             [infoGlobal.formato,...(infoGlobal.generos||[]),...(infoGlobal.tags||[])].filter(Boolean).forEach((tag,i)=>tags.append(elemento('span',tag==='publicacao_seriada'?'Publicação seriada':tag,'tag '+(i===0?'tag-destaque':''))));
         }
@@ -336,7 +344,8 @@
             seletorSaga.innerHTML = '';
             
             if(!estruturaGlobal.sagas || estruturaGlobal.sagas.length === 0) {
-                seletorSaga.innerHTML = '<option>Nenhuma obra publicada</option>';
+                document.querySelector('.controle-volume').hidden=true;
+                document.getElementById('container-capitulos').textContent='Esta obra está disponível em comic. Escolha uma versão acima.';
                 return;
             }
 

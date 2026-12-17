@@ -212,7 +212,7 @@ class PublicationContracts(unittest.TestCase):
         for filename in ('publicacao.py', 'crud.py', 'ponte_inde.py'):
             shutil.copy2(BASE / filename, copy)
         for name in ('motor', 'recursos'):
-            shutil.copytree(BASE / name, copy / name, ignore=shutil.ignore_patterns('__pycache__'))
+            shutil.copytree(BASE / name, copy / name, ignore=shutil.ignore_patterns('__pycache__', 'cartografia-referencia'))
         output = self.root / 'outro-computador'
         result = subprocess.run([sys.executable, '-I', str(copy / 'publicacao.py'), '--gerar-exemplo', str(output)], cwd=self.root, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)

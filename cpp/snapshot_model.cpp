@@ -1,4 +1,5 @@
 #include "snapshot_model.hpp"
+#include "object_composite_pilot.hpp"
 #include "inde/persistence/semantic_codec.hpp"
 #include "inde/persistence/schema_migrator.hpp"
 #include <glib.h>
@@ -53,7 +54,8 @@ V encode_document(const project::Document &d) {
   return value;
 }
 V snapshot(const application::WorkProduction &production,
-           const std::vector<project::NarrativeEntity> &entities) {
+           const std::vector<project::NarrativeEntity> &entities,
+           const std::filesystem::path &project_root) {
   A units, encoded_entities;
   auto notes = production.limitations;
   bool has_alternatives = false, has_profiles = false;
@@ -63,7 +65,14 @@ V snapshot(const application::WorkProduction &production,
     A documents;
     documents.reserve(u.documents.size());
     for (const auto &d : u.documents) {
-      documents.emplace_back(encode_document(d));
+      auto encoded=encode_document(d).as_object();
+      const auto workspace=project_root/"documents/composed"/d.id;
+      if(!project_root.empty() && std::filesystem::exists(workspace/"obj01-piloto.sqlite3") &&
+         !objects::pilot::Session::plain_text_compatible(workspace,production.project_id,d)) {
+        encoded["objects"]=objects::pilot::Session::publication_snapshot(workspace,production.project_id,d);
+        encoded["revision"]=hash(persistence::json::serialize(encoded,false));
+      }
+      documents.emplace_back(encoded);
       has_alternatives = has_alternatives || !d.resmas.empty();
       has_profiles = has_profiles || !d.visibility_profiles.empty();
     }

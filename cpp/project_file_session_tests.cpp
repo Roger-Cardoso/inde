@@ -1,5 +1,6 @@
 #include "project_file_session.hpp"
 #include "project_file_transport.hpp"
+#include <algorithm>
 #include <fstream>
 #include <glib.h>
 #include <iostream>
@@ -171,6 +172,14 @@ int main() {
     {
       auto s = FileSession::open(file, state, RecoveryChoice::Saved);
       s->finish();
+      const auto before = text(meta_parent / "session.json");
+      const auto areas = s->recovery_areas();
+      check(std::count_if(areas.begin(), areas.end(), [](const auto &area) { return area.current; }) == 1,
+            "Recovery inventory lost the current area");
+      check(std::any_of(areas.begin(), areas.end(), [](const auto &area) { return !area.current && !area.regular; }),
+            "Recovery inventory followed a preserved symbolic link");
+      check(text(meta_parent / "session.json") == before && fs::exists(reserved_work),
+            "Recovery inventory changed metadata or removed preserved work");
     }
     check(text(source / "texto.txt") == "Original", "Original modified");
     fs::remove_all(root);

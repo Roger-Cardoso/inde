@@ -6,12 +6,17 @@
 #include <memory>
 
 namespace inde::publication {
+struct Community {
+  std::string api, public_key;
+  bool comments{}, reactions{};
+};
 struct Site {
   std::string id, name, author, description;
   std::string theme{"violeta"}, origin, base_path, destination{"local"}, repository, branch{"main"};
   std::int64_t revision{};
   bool removed{};
-  std::vector<std::string> catalog;
+  std::vector<std::string> catalog, comics;
+  Community community{};
 };
 struct Edition {
   std::string id, site_id, title, work_id, structure_id, slug;
@@ -27,6 +32,8 @@ struct Prepared {
   std::int64_t site_revision{}, edition_revision{};
   bool catalog{};
 };
+std::string pages_base_path(const Site &);
+void validate_pages_location(const Site &);
 V encode(const Site &);
 V encode(const Edition &);
 Site site_from_json(const V &);
@@ -45,6 +52,7 @@ public:
   Site create_site(Site);
   Site update_site(Site,std::int64_t expected);
   Site update_catalog(const std::string &,std::int64_t expected,const std::vector<std::string> &);
+  Site update_catalog(const std::string &,std::int64_t expected,const std::vector<std::string> &,const std::vector<std::string> &comics);
   Site remove_site(const std::string &,std::int64_t expected);
   Site restore_site(const std::string &,std::int64_t expected);
   Edition create_edition(Edition);

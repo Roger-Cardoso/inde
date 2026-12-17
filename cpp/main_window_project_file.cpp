@@ -4,6 +4,7 @@
 #include "project_file_session.hpp"
 #include "project_file_task.hpp"
 #include "project_file_transport.hpp"
+#include "project_file_open.hpp"
 #include <algorithm>
 namespace inde::ui {
 namespace fs = std::filesystem;
@@ -19,43 +20,6 @@ void MainWindow::flush_project_file() {
     throw std::runtime_error(
         "A confirmação do arquivo precisa terminar antes desta operação.");
 }
-void MainWindow::create_legacy_project(const fs::path &p,
-                                       const std::string &name) {
-  if (project_file_ && !file_barrier_ready_) {
-    start_file_confirmation(
-        [this, p, name] { create_legacy_project(p, name); });
-    return;
-  }
-  service_.set_recent_location(std::nullopt);
-  try {
-    service_.create(p, name);
-  } catch (...) {
-    if (project_file_)
-      service_.set_recent_location(project_file_->file());
-    throw;
-  }
-  project_file_.reset();
-  preserve_file_work_ = false;
-  comic_workspace_.reset();
-  review_workspace_.reset();
-  planning_workspace_.reset();
-  writing_workspace_.reset();
-  update_project_view();
-}
-void MainWindow::open_legacy_project(const fs::path &p) {
-  if (project_file_ && !file_barrier_ready_)
-    throw std::runtime_error("Confirme o projeto atual antes da troca.");
-  service_.set_recent_location(std::nullopt);
-  try {
-    service_.open(p);
-  } catch (...) {
-    if (project_file_)
-      service_.set_recent_location(project_file_->file());
-    throw;
-  }
-  project_file_.reset();
-  preserve_file_work_ = false;
-}
 void MainWindow::choose_project_file(bool create) {
   if (modal_host_.has_dialog() || !guard_comic_project_change())
     return;
@@ -63,6 +27,9 @@ void MainWindow::choose_project_file(bool create) {
       create ? "Criar arquivo único INDE" : "Abrir arquivo único INDE", *this,
       create ? Gtk::FileChooser::Action::SAVE : Gtk::FileChooser::Action::OPEN,
       create ? "Criar" : "Abrir", "Cancelar");
+  d->set_modal(true);
+  if (project_file_)
+    d->set_current_folder(Gio::File::create_for_path(project_file_->file().parent_path().string()));
   if (create)
     d->set_current_name("Novo projeto.inde");
   auto filter = Gtk::FileFilter::create();
@@ -86,18 +53,17 @@ void MainWindow::choose_project_file(bool create) {
   });
   d->show();
 }
-void MainWindow::rebind_project_file() {
+void MainWindow::rebind_project_file(application::PreparedProjectOpen &&domain) {
+  project_file::validate_file_domain(*project_file_, domain);
   review_workspace_.reset();
   cartography_workspace_.reset();
   comic_workspace_.reset();
   writing_workspace_.reset();
-  service_.close();
-  service_.set_recent_location(project_file_->file());
-  service_.open(project_file_->working());
   planning_workspace_.reset();
   catalog_workspace_.reset();
   editorial_workspace_.reset();
   graphs_workspace_.reset();
+  service_.adopt_open(std::move(domain));
   pending_views_.clear();
   restored_project_id_.clear();
   builder_return_context_.reset();
@@ -107,29 +73,24 @@ void MainWindow::rebind_project_file() {
   update_project_view();
 }
 void MainWindow::adopt_project_file(
-    std::unique_ptr<project_file::FileSession> next) {
-  // Opening the native domain is GTK-owned. Validate it before releasing the
-  // former file lease; a failed transport operation never changes the binding.
+    std::unique_ptr<project_file::FileSession> next,
+    application::PreparedProjectOpen &&domain) {
+  // The native owner already loaded/validated the candidate in the worker.
+  // Verify its value binding before touching the former editor or file lease.
+  if (!next)
+    throw std::logic_error("Preparação de arquivo ausente");
+  project_file::validate_file_domain(*next, domain);
   review_workspace_.reset();
   cartography_workspace_.reset();
-  service_.set_recent_location(next->file());
-  try {
-    service_.open(next->working());
-  } catch (...) {
-    service_.set_recent_location(
-        project_file_ ? std::optional<fs::path>(project_file_->file())
-                      : std::nullopt);
-    throw;
-  }
-  project_file_ = std::move(next);
-  preserve_file_work_ = false;
-  review_workspace_.reset();
   comic_workspace_.reset();
   planning_workspace_.reset();
   writing_workspace_.reset();
   catalog_workspace_.reset();
   editorial_workspace_.reset();
   graphs_workspace_.reset();
+  service_.adopt_open(std::move(domain));
+  project_file_ = std::move(next);
+  preserve_file_work_ = false;
   pending_views_.clear();
   restored_project_id_.clear();
   builder_return_context_.reset();
@@ -147,10 +108,11 @@ void MainWindow::create_project_file_at(const fs::path &path) {
   }
   auto candidate =
       std::make_shared<std::unique_ptr<project_file::FileSession>>();
+  auto domain = std::make_shared<std::optional<application::PreparedProjectOpen>>();
   const auto root = project_file::FileSession::default_root();
   start_file_operation(
       "Criando arquivo único",
-      [path, root, candidate](auto &control) {
+      [path, root, candidate, domain](auto &control) {
         control.checkpoint(project_file::OperationPhase::Reading);
         if (fs::exists(fs::symlink_status(path)))
           throw project_file::Error(
@@ -172,15 +134,16 @@ void MainWindow::create_project_file_at(const fs::path &path) {
                                      &control);
         *candidate =
             project_file::FileSession::open(path, root, Choice::Ask, &control);
+        domain->emplace(project_file::prepare_file_domain(**candidate, control));
         return (*candidate)->baseline().sequence;
       },
-      [this, path, candidate](const auto &result) {
+      [this, path, candidate, domain](const auto &result) {
         if (result.error) {
           project_file_open_failed(path, result.error);
           return;
         }
         if (!result.cancelled)
-          adopt_project_file(std::move(*candidate));
+          adopt_project_file(std::move(*candidate), std::move(domain->value()));
       },
       !project_file_);
 }
@@ -212,21 +175,23 @@ void MainWindow::open_project_file_at(const fs::path &path, Choice choice) {
     }
     auto candidate =
         std::make_shared<std::unique_ptr<project_file::FileSession>>();
+    auto domain = std::make_shared<std::optional<application::PreparedProjectOpen>>();
     const auto root = project_file::FileSession::default_root();
     start_file_operation(
         "Abrindo arquivo único",
-        [path, choice, root, candidate](auto &control) {
+        [path, choice, root, candidate, domain](auto &control) {
           *candidate =
               project_file::FileSession::open(path, root, choice, &control);
+          domain->emplace(project_file::prepare_file_domain(**candidate, control));
           return (*candidate)->baseline().sequence;
         },
-        [this, path, candidate](const auto &result) {
+        [this, path, candidate, domain](const auto &result) {
           if (result.error) {
             project_file_open_failed(path, result.error);
             return;
           }
           if (!result.cancelled)
-            adopt_project_file(std::move(*candidate));
+            adopt_project_file(std::move(*candidate), std::move(domain->value()));
         },
         !project_file_);
   } catch (const std::exception &e) {
@@ -275,13 +240,15 @@ bool MainWindow::finish_project_file_close() {
   return false;
 }
 void MainWindow::copy_project_file() {
-  if (!service_.current() || modal_host_.has_dialog() ||
+  if (!project_file_ || modal_host_.has_dialog() ||
       !guard_comic_project_change())
     return;
   const auto choose = [this](bool current_only) {
     auto d = Gtk::FileChooserNative::create(
         "Salvar cópia transportável do mesmo projeto", *this,
         Gtk::FileChooser::Action::SAVE, "Salvar cópia", "Cancelar");
+    d->set_modal(true);
+    d->set_current_folder(Gio::File::create_for_path(project_file_->file().parent_path().string()));
     d->set_current_name(
         (project_file_ ? project_file_->file() : service_.current()->path())
             .stem()
@@ -301,10 +268,6 @@ void MainWindow::copy_project_file() {
     });
     d->show();
   };
-  if (!project_file_) {
-    choose(false);
-    return;
-  }
   auto *mode = new OverlayDialog("Que cópia você quer criar?", *this, true);
   mode->set_secondary_text(
       "A cópia mantém a identidade do mesmo projeto. Você pode levar também as "
@@ -324,7 +287,7 @@ void MainWindow::copy_project_file() {
   mode->present();
 }
 void MainWindow::copy_project_file_to(const fs::path &path, bool current_only) {
-  if (!service_.current() || !guard_comic_project_change() ||
+  if (!project_file_ || !guard_comic_project_change() ||
       modal_host_.has_dialog())
     return;
   if (project_file_ && !current_only && !file_barrier_ready_) {
@@ -338,9 +301,10 @@ void MainWindow::copy_project_file_to(const fs::path &path, bool current_only) {
   const auto root = project_file::FileSession::default_root();
   auto candidate =
       std::make_shared<std::unique_ptr<project_file::FileSession>>();
+  auto domain = std::make_shared<std::optional<application::PreparedProjectOpen>>();
   start_file_operation(
       "Criando cópia do projeto",
-      [path, source, root, session, current_only, candidate](auto &control) {
+      [path, source, root, session, current_only, candidate, domain](auto &control) {
         if (session && !current_only)
           session->copy_to(path, &control);
         else
@@ -348,12 +312,14 @@ void MainWindow::copy_project_file_to(const fs::path &path, bool current_only) {
               source, path, project_file::TransportProfile::Blocks, &control);
         // Publication is already sealed: a subsequent failure must report that
         // the destination exists, and leave the original project active.
-        if (current_only)
+        if (current_only) {
           *candidate = project_file::FileSession::open(path, root, Choice::Ask,
                                                        &control);
+          domain->emplace(project_file::prepare_file_domain(**candidate, control));
+        }
         return current_only ? (*candidate)->baseline().sequence : 0;
       },
-      [this, path, current_only, candidate](const auto &result) {
+      [this, path, current_only, candidate, domain](const auto &result) {
         if (result.error) {
           try {
             std::rethrow_exception(result.error);
@@ -368,7 +334,7 @@ void MainWindow::copy_project_file_to(const fs::path &path, bool current_only) {
         if (result.cancelled)
           return;
         if (current_only) {
-          adopt_project_file(std::move(*candidate));
+          adopt_project_file(std::move(*candidate), std::move(domain->value()));
           status_bar_.set_text("Continuando na cópia do estado atual; o "
                                "original e seu histórico foram preservados.");
         } else
@@ -475,12 +441,13 @@ void MainWindow::present_file_history(
       return;
     const auto old_work = project_file_->working();
     auto *session = project_file_.get();
+    auto domain = std::make_shared<std::optional<application::PreparedProjectOpen>>();
     start_file_operation(
         "Retomando estado do arquivo",
-        [session, sequence = std::stoll(selected)](auto &control) {
-          return session->restore(sequence, &control).sequence;
+        [session, domain, sequence = std::stoll(selected)](auto &control) {
+          return project_file::restore_file_domain(*session, sequence, *domain, control).sequence;
         },
-        [this, old_work](const auto &result) {
+        [this, old_work, domain](const auto &result) {
           if (result.error) {
             // A post-COMMIT error can require a new native binding. Never keep
             // writing through the old repositories after the file has advanced.
@@ -502,7 +469,7 @@ void MainWindow::present_file_history(
             return;
           if (project_file_->working() != old_work) {
             try {
-              rebind_project_file();
+              rebind_project_file(std::move(domain->value()));
             } catch (...) {
               auto error = std::current_exception();
               auto retained = std::move(project_file_);

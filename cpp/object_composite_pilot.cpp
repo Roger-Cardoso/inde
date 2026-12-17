@@ -1,5 +1,8 @@
+#include "formula_entity_context.hpp"
 #include "object_composite_pilot.hpp"
+#include "editor_design.hpp"
 #include "inde/application/document_reading_order.hpp"
+#include "inde/application/narrative_sections.hpp"
 #include "inde/persistence/document_snapshot.hpp"
 #include "inde/project/document_state.hpp"
 #include "inde/project/manifest.hpp"
@@ -447,6 +450,7 @@ struct TableAxes {
   std::vector<std::string> removed_rows, removed_columns;
 };
 struct State {
+  formula::EntityResolver entity_name;
   std::string project, source, source_hash, selection;
   std::vector<std::string> author, visual;
   std::vector<Figure> figures, archived_figures;
@@ -461,6 +465,8 @@ struct State {
   std::vector<Row> rows;
   // Versioned private composition overlay; the captured owner document stays
   // complete. Old snapshots keep their exact shape until this overlay is used.
+  bool design_v1 = false;
+  editor::Design design;
   bool composition_v2 = false;
   bool table_design_v1 = false;
   bool table_structure_v1 = false;
@@ -519,7 +525,7 @@ removed_paragraphs(const State &s, const compat::DocumentReadProjection &p) {
 void sync_formula_text(State &s) {
   if (!s.p2d2)
     return;
-  const auto evaluated = formula::evaluate(s.formulas);
+  const auto evaluated = formula::evaluate(s.formulas,s.entity_name);
   const auto sync = [&](const std::string &key, const std::string &id) {
     if (evaluated.at(id).command) {
       const auto at = s.formula_text.find(key);
@@ -953,7 +959,7 @@ void validate(const State &s, bool decode_media = true,
     if (s.formula_uses.size() + s.retired_formula_uses.size() > 256 ||
         s.formula_text.size() > 2304)
       fail("formula_use_limit");
-    const auto evaluated = formula::evaluate(s.formulas);
+    const auto evaluated = formula::evaluate(s.formulas,s.entity_name);
     std::map<std::string, std::string> targets;
     std::map<std::string, std::size_t> active_counts;
     for (const auto *uses : {&s.formula_uses, &s.retired_formula_uses})
@@ -1123,6 +1129,13 @@ void validate(const State &s, bool decode_media = true,
          style.text_align != "right" && style.text_align != "justify"))
       fail("invalid_presentation");
   }
+  if(s.design_v1){
+    auto design_known=known;
+    const auto &snapshot=p->source_snapshot();
+    for(const auto &id:snapshot.paragraphs.retired)design_known.insert("obj01/occurrence/"+s.project+"/"+snapshot.id+"/"+id);
+    editor::validate(s.design,design_known);
+    for(const auto &row:s.rows)for(const auto &id:row.children)if(editor::text(editor::resolve(s.design,id),"mode")!="flow")fail("floating_row_member");
+  }
   if (!s.selection.empty() && !expected.contains(s.selection))
     fail("selection_not_found");
   if (!objects::validate(graph(s, *p)).empty())
@@ -1269,7 +1282,7 @@ V encode(const State &s) {
                                 {"second", r.second},
                                 {"gap", r.gap}});
   V::Object result{
-      {"format", s.live_document_v1 ? "INDE-OBJ01-COMPOSITE-P2D2-6" :
+      {"format", s.design_v1 ? "INDE-OBJ01-COMPOSITE-P2D2-7" : s.live_document_v1 ? "INDE-OBJ01-COMPOSITE-P2D2-6" :
                    s.equations_v1 ? "INDE-OBJ01-COMPOSITE-P2D2-5"
                  : s.table_structure_v1 ? "INDE-OBJ01-COMPOSITE-P2D2-4"
                  : s.table_design_v1  ? "INDE-OBJ01-COMPOSITE-P2D2-3"
@@ -1316,6 +1329,7 @@ V encode(const State &s) {
       composition.emplace("equations", std::move(equations));
       composition.emplace("removed_equations", array(s.removed_equations));
     }
+    if(s.design_v1)composition.emplace("design",editor::encode(s.design));
     result.emplace("composition", std::move(composition));
   }
   if (s.p2b) {
@@ -1386,7 +1400,8 @@ State decode(const std::string &bytes) {
   const auto v = persistence::json::parse(bytes);
   const auto format = v.at("format").as_string();
   State s;
-  s.live_document_v1 = format == "INDE-OBJ01-COMPOSITE-P2D2-6";
+  s.design_v1 = format == "INDE-OBJ01-COMPOSITE-P2D2-7";
+  s.live_document_v1 = s.design_v1 || format == "INDE-OBJ01-COMPOSITE-P2D2-6";
   s.equations_v1 = s.live_document_v1 || format == "INDE-OBJ01-COMPOSITE-P2D2-5";
   s.table_structure_v1 = s.equations_v1 || format == "INDE-OBJ01-COMPOSITE-P2D2-4";
   s.table_design_v1 =
@@ -1404,6 +1419,7 @@ State decode(const std::string &bytes) {
     if (s.composition_v2) {
       const auto &c = v.at("composition");
       auto composition = c.as_object();
+      if(s.design_v1){s.design=editor::decode(c.at("design"));composition.erase("design");}
       if (s.equations_v1) {
         const auto &equations = c.at("equations").as_object();
         if (equations.size() > 64) fail("equation_limit");
@@ -1791,6 +1807,39 @@ struct Session::Impl {
   static constexpr std::size_t history_limit = 32, history_bytes = 32 * mib;
 
   bool native_document = false;
+  mutable std::optional<formula::EntityContext> entity_context;
+  formula::EntityResolver entity_resolver() const {
+    if(!native_document || workspace.parent_path().filename()!="composed" || workspace.parent_path().parent_path().filename()!="documents")return {};
+    if(!entity_context)entity_context.emplace(workspace.parent_path().parent_path().parent_path()/"data"/"project.sqlite3",working.project);
+    return entity_context->resolver();
+  }
+  struct ProjectionCache {
+    std::string project, bytes, source_hash;
+    bool p2c{};
+    std::unique_ptr<compat::DocumentReadProjection> value;
+  };
+  mutable std::optional<ProjectionCache> view_projection_cache;
+  mutable std::optional<std::pair<std::string,project::Document>> original_document_cache;
+  const compat::DocumentReadProjection *view_projection() const {
+    const auto &bytes=working.p2c?working.working_text:working.source;
+    if(!view_projection_cache || view_projection_cache->bytes!=bytes ||
+       view_projection_cache->project!=working.project ||
+       view_projection_cache->source_hash!=working.source_hash || view_projection_cache->p2c!=working.p2c) {
+      // Construct and validate before replacing a good entry. Exact snapshot
+      // bytes include every field and unknown extension, not just the prose.
+      ProjectionCache next{working.project,bytes,working.source_hash,working.p2c,projection(working)};
+      view_projection_cache.emplace(std::move(next));
+    }
+    return view_projection_cache->value.get();
+  }
+  const project::Document &original_document() const {
+    if(!original_document_cache || original_document_cache->first!=working.source) {
+      auto next=std::pair{working.source,persistence::decode_document_snapshot(working.source)};
+      original_document_cache.emplace(std::move(next));
+    }
+    return original_document_cache->second;
+  }
+
   explicit Impl(std::filesystem::path path, Profile profile,
                 const std::filesystem::path &seed, PersistenceHook callback,
                 const project::Document *owner = nullptr,
@@ -1863,7 +1912,7 @@ struct Session::Impl {
       if (p2d2) {
         for (auto &f : working.formulas)
           formula::rich::materialize_legacy(f);
-        const auto evaluated = formula::evaluate(working.formulas);
+        const auto evaluated = formula::evaluate(working.formulas,entity_resolver());
         for (const auto &u : working.formula_uses)
           if (!evaluated.at(u.object).command)
             working.formula_text.emplace(
@@ -1945,8 +1994,16 @@ struct Session::Impl {
     std::string bytes, hash;
     std::int64_t rev;
   };
+  struct ReadCache {
+    std::string bytes;
+    int version{};
+    State state;
+    std::map<std::string,std::size_t> blobs;
+  };
+  std::optional<ReadCache> saved_read_cache,working_read_cache;
   static Loaded read_saved(Db &database, const std::filesystem::path &origin,
-                           int version, bool work = false) {
+                           int version, bool work = false,
+                           std::optional<ReadCache> *cache = nullptr) {
     Query app(database, "PRAGMA application_id");
     if (!app.step() || app.integer(0) != application_id)
       fail("not_a_pilot_database");
@@ -1969,7 +2026,11 @@ struct Session::Impl {
     auto bytes = q.string(3);
     if (sha(bytes) != hash)
       fail("saved_hash_mismatch");
-    State s = decode(bytes);
+    const bool cached=cache && *cache && (*cache)->bytes==bytes && (*cache)->version==version;
+    State s = cached?(*cache)->state:decode(bytes);
+    s.blobs.clear();
+    std::map<std::string,std::size_t> observed_blobs;
+    bool verified_blobs=cached;
     if ((s.p2d2 ? 5 : s.p2d ? 4 : s.p2c ? 3 : s.p2b ? 2 : 1) != version)
       fail("profile_snapshot_mismatch");
     if (read_file(origin / "origem-documento.json") != s.source)
@@ -1986,6 +2047,10 @@ struct Session::Impl {
         fail("png_byte_limit");
       auto hash = blob.string(0);
       auto data = blob.bytes(2);
+      observed_blobs.emplace(hash,data.size());
+      const bool known=cached && (*cache)->blobs.contains(hash) &&
+        (*cache)->blobs.at(hash)==data.size() && sha(data)==hash;
+      verified_blobs=verified_blobs && known;
       const auto refers = [&](const auto &assets) {
         return std::any_of(assets.begin(), assets.end(),
                            [&](const auto &f) { return f.hash == hash; });
@@ -1995,10 +2060,19 @@ struct Session::Impl {
       else {
         if (sha(data) != hash)
           fail("unclaimed_blob_hash_mismatch");
-        (void)png(data);
+        if(!known)(void)png(data);
       }
     }
-    validate(s);
+    // Reuse only a completely validated representation of these exact bytes.
+    // PRAGMAs, limits, SHA, frozen source, every blob and CAS are still read and
+    // checked each time. Changed/missing/extra blobs take the full validator.
+    if(!cached || !verified_blobs || observed_blobs!=(*cache)->blobs)validate(s);
+    if(cache) {
+      if(bytes.size()<=4*mib) {
+        ReadCache next{bytes,version,s,std::move(observed_blobs)};
+        cache->emplace(std::move(next));
+      }else cache->reset();
+    }
     return {std::move(s), std::move(bytes), std::move(hash), rev};
   }
   Loaded load() {
@@ -2007,10 +2081,10 @@ struct Session::Impl {
                       : p2d ? 4
                       : p2c ? 3
                       : p2b ? 2
-                            : 1);
+                            : 1,false,&saved_read_cache);
   }
   Loaded read_work(std::int64_t base = -1, const std::string &hash = {}) {
-    auto loaded = read_saved(*db, workspace, p2d2 ? 5 : p2d ? 4 : 3, true);
+    auto loaded = read_saved(*db, workspace, p2d2 ? 5 : p2d ? 4 : 3, true,&working_read_cache);
     Query q(*db, "SELECT base_revision,base_sha256 FROM working WHERE id=1");
     if (!q.step() || q.integer(0) != (base < 0 ? persisted : base) ||
         q.string(1) != (base < 0 ? saved_hash : hash))
@@ -2059,8 +2133,9 @@ struct Session::Impl {
   Reference reference() const {
     return {persisted, generation, saved_hash, journal_hash};
   }
-  void checkpoint(State &candidate, const Reference &expected) {
-    validate(candidate);
+  void checkpoint(State &candidate, const Reference &expected,
+                  const OwnerReadValidation *owner = nullptr) {
+    validate(candidate,true,owner);
     if (expected.gen == std::numeric_limits<std::int64_t>::max())
       fail("generation_limit");
     auto bytes = encode_json(encode(candidate));
@@ -2073,6 +2148,15 @@ struct Session::Impl {
       if (current.rev != expected.gen || current.hash != expected.journal)
         fail("working_generation_conflict");
       insert_blobs(candidate);
+      // The candidate was fully validated above. Readback still checks bytes,
+      // receipts, frozen source and every blob from SQLite; it need not parse
+      // that same, known snapshot again. Any difference invalidates this entry.
+      if(bytes.size()<=4*mib && working_read_cache) {
+        auto blobs=working_read_cache->blobs;
+        for(const auto &[key,value]:candidate.blobs)blobs[key]=value->size();
+        ReadCache checked{bytes,p2d2?5:p2d?4:3,candidate,std::move(blobs)};
+        working_read_cache.emplace(std::move(checked));
+      }
       point("checkpoint", PersistenceStage::AfterBlobs);
       Query q(*db, "UPDATE working SET "
                    "generation=?,base_revision=?,base_sha256=?,sha256=?,"
@@ -2200,7 +2284,7 @@ struct Session::Impl {
   }
   bool dirty() const { return encode_json(encode(working)) != saved_bytes; }
   V view() const {
-    const auto p = projection(working);
+    const auto *p = view_projection();
     const auto removed = removed_paragraphs(working, *p);
     V::Array paragraphs, figures, rows, groups, tables;
     for (const auto &b : p->paragraphs())
@@ -2346,7 +2430,7 @@ struct Session::Impl {
     V::Array formulas, uses;
     V::Object cells, texts;
     if (p2d) {
-      const auto evaluated = formula::evaluate(working.formulas);
+      const auto evaluated = formula::evaluate(working.formulas,entity_resolver());
       for (const auto &f : working.formulas) {
         const auto &r = evaluated.at(f.id);
         auto value = formula_value(f).as_object();
@@ -2419,7 +2503,8 @@ struct Session::Impl {
         {"document_title", p->source_snapshot().title},
         {"equations", std::move(equations)},
         {"equations_supported", p2d2},
-        {"composition_version", working.live_document_v1 ? 6 : working.equations_v1 ? 5
+        {"design",editor::encode(working.design)},
+        {"composition_version", working.design_v1 ? 7 : working.live_document_v1 ? 6 : working.equations_v1 ? 5
                                 : working.table_structure_v1 ? 4
                                 : working.table_design_v1  ? 3
                                 : working.composition_v2   ? 2
@@ -2603,7 +2688,7 @@ struct Session::Impl {
     at->source = source;
     const auto preview_id = at->id;
     formula::bind(*at, records);
-    const auto before = formula::evaluate(records);
+    const auto before = formula::evaluate(records,entity_resolver());
     const auto &r = before.at(preview_id);
     V::Array changes, preview_variables;
     for (const auto &v : r.variables)
@@ -2612,7 +2697,7 @@ struct Session::Impl {
                                                {"display", v.current_display}});
     if (r.valid && r.command) {
       const auto after =
-          formula::evaluate(formula::execute(records, preview_id));
+          formula::evaluate(formula::execute(records, preview_id,entity_resolver()),entity_resolver());
       for (const auto &f : records)
         if (f.id != preview_id)
           for (const auto &v : after.at(f.id).variables) {
@@ -2640,9 +2725,21 @@ struct Session::Impl {
   }
   V request(const V &input) {
     try {
+      working.entity_name=entity_resolver();
       auto v = input;
       auto op = v.at("op").as_string();
       std::optional<std::string> author_before;
+      std::string narrative_section;
+      if(v.as_object().contains("narrative_section")) {
+        if(!native_document || !working.live_document_v1 ||
+          (op!="import" && op!="duplicate" && op!="create_table" && op!="create_table_sized" && op!="create_equation" && op!="create_formula" && op!="create_formula_hub" && op!="attach_formula"))fail("unsupported_narrative_insertion");
+        narrative_section=v.at("narrative_section").as_string();
+        const auto offset=v.at("narrative_offset").as_integer();if(offset<0)fail("invalid_narrative_insertion");
+        const auto d=persistence::decode_document_snapshot(working.working_text);
+        const project::NarrativeIndex index(d.anchors,d.semantics);const auto context=index.at(static_cast<std::size_t>(offset));
+        if(context.ambiguous || context.path.empty() || context.path.back()!=narrative_section)fail("narrative_insertion_outside_section");
+        auto object=v.as_object();object.erase("narrative_section");object.erase("narrative_offset");v=V(std::move(object));
+      }
       if (v.as_object().contains("author_before")) {
         if (!native_document || !working.live_document_v1 ||
             (op != "import" && op != "duplicate" && op != "create_table" &&
@@ -2739,7 +2836,7 @@ struct Session::Impl {
             op == "attach_formula" || op == "detach_formula";
         const bool composition =
             op == "arrange" || op == "arrange_objects" ||
-            op == "edit_table_design" || op == "set_presentation" ||
+            op == "edit_design" || op == "edit_table_design" || op == "set_presentation" ||
             op == "reset_presentation" || op == "stack" || op == "restore";
         if ((text_edit && working.context != "text") ||
             (structure && working.context != "structure") ||
@@ -2904,7 +3001,7 @@ struct Session::Impl {
                 formula::bind(r, candidate.formulas);
               if (visual_cards) {
                 const auto result =
-                    formula::evaluate(candidate.formulas).at(object);
+                    formula::evaluate(candidate.formulas,candidate.entity_name).at(object);
                 if (!result.valid)
                   throw std::runtime_error(result.error);
               }
@@ -2947,7 +3044,7 @@ struct Session::Impl {
             }
             if (p2d2 && op == "create_formula") {
               const auto result =
-                  formula::evaluate(candidate.formulas).at(object);
+                  formula::evaluate(candidate.formulas,candidate.entity_name).at(object);
               const auto prefix = v.at("prefix").as_string(),
                          suffix = v.at("suffix").as_string();
               if (result.command) {
@@ -2988,7 +3085,7 @@ struct Session::Impl {
                     fail("formula_text_target_invalid");
                   // Refuse to flatten a richer phrase containing other results.
                   const bool command =
-                      formula::evaluate(candidate.formulas).at(f->id).command;
+                      formula::evaluate(candidate.formulas,candidate.entity_name).at(f->id).command;
                   if (command) {
                     if (!v.at("prefix").as_string().empty() ||
                         !v.at("suffix").as_string().empty())
@@ -3021,7 +3118,7 @@ struct Session::Impl {
                 formula::bind(r, candidate.formulas);
               if (visual_cards) {
                 const auto result =
-                    formula::evaluate(candidate.formulas).at(f->id);
+                    formula::evaluate(candidate.formulas,candidate.entity_name).at(f->id);
                 if (!result.valid)
                   throw std::runtime_error(result.error);
               }
@@ -3029,7 +3126,7 @@ struct Session::Impl {
               fields(v, {"op", "expected", "id"});
               const auto command_id = f->id;
               candidate.formulas =
-                  formula::execute(candidate.formulas, command_id);
+                  formula::execute(candidate.formulas, command_id,candidate.entity_name);
               if (p2d2) {
                 std::vector<std::string> removed;
                 for (const auto &u : candidate.formula_uses)
@@ -3542,6 +3639,10 @@ struct Session::Impl {
                                         placement.at("vertical").as_string()};
           candidate.selection = id;
           candidate.selected_cell.clear();
+        } else if(op=="edit_design") {
+          fields(v,{"op","expected","value"});
+          if(!native_document || !candidate.live_document_v1)fail("native_document_required");
+          candidate.design=editor::decode(v.at("value"));candidate.design_v1=true;
         } else if (op == "set_presentation" || op == "reset_presentation") {
           if (!p2d2)
             fail("p2d2_profile_required");
@@ -3608,6 +3709,11 @@ struct Session::Impl {
           remember = false;
         } else
           fail("unsupported_operation");
+        if(!narrative_section.empty()) {
+          std::vector<std::string> added;
+          for(const auto &id:candidate.author)if(std::find(working.author.begin(),working.author.end(),id)==working.author.end())added.push_back(id);
+          if(!added.empty())candidate.working_text=persistence::encode_document_snapshot(application::attach_narrative_objects(persistence::decode_document_snapshot(candidate.working_text),narrative_section,added));
+        }
         publish(std::move(candidate), remember);
       }
       return V::Object{{"accepted", true}, {"state", view()}};
@@ -3666,7 +3772,7 @@ bool Session::plain_text_compatible(const std::filesystem::path &workspace,
           !s.formula_uses.empty() || !s.retired_formula_uses.empty() ||
           !s.formula_text.empty() || !s.formula_cells.empty() || !s.equations.empty() ||
           !s.removed_equations.empty() || !s.removed_text.empty() ||
-          !s.presentation.empty() || !s.table_styles.empty() || !s.table_structure.empty()) return false;
+          s.design_v1 || !s.presentation.empty() || !s.table_styles.empty() || !s.table_structure.empty()) return false;
       const auto p = projection(s);
       std::vector<std::string> expected;
       for (const auto &row : p->paragraphs()) expected.push_back(row.occurrence_id);
@@ -3674,6 +3780,111 @@ bool Session::plain_text_compatible(const std::filesystem::path &workspace,
     };
     return plain(saved.state) && plain(working.state);
   } catch (...) { return false; }
+}
+namespace {
+V capture_output(const State &s,const std::string &project_id,const project::Document &document) {
+    const auto p = projection(s);
+    if (s.project != project_id || !s.p2d2 ||
+        !project::same_document_state(p->source_snapshot(), document, false))
+      throw std::runtime_error("Salve o Documento e sua composição antes de preparar o Site.");
+    const auto evaluated = formula::evaluate(s.formulas,s.entity_name);
+    const auto result = [&](const std::string &id) {
+      const auto &r = evaluated.at(id);
+      if (!r.valid)
+        throw std::runtime_error("Confira uma fórmula ativa com erro antes de preparar o Site.");
+      if (r.command) {
+        const auto f = std::find_if(s.formulas.begin(), s.formulas.end(),
+                                    [&](const auto &v) { return v.id == id; });
+        return std::string("Comando: ") + f->name;
+      }
+      return r.display;
+    };
+    const auto displayed = [&](const std::string &key, const std::string &id) {
+      if (!s.formula_text.contains(key)) return result(id);
+      std::string text;
+      for (const auto &r : s.formula_text.at(key).runs)
+        text += r.formula.empty() ? r.text : result(r.formula);
+      return text;
+    };
+    V::Array blocks, rows;
+    V::Object presentation;
+    const auto removed = removed_paragraphs(s, *p);
+    for (const auto &b : p->paragraphs())
+      if (!removed.contains(b.occurrence_id))
+        blocks.emplace_back(V::Object{{"id", b.occurrence_id}, {"kind", "text"},
+                                      {"start", number(b.source_start)},
+                                      {"end", number(b.source_end)}});
+    for (const auto &f : s.figures)
+      blocks.emplace_back(V::Object{{"id", f.occurrence}, {"kind", "image"},
+                                    {"caption", f.caption}, {"alt", f.alt},
+                                    {"decorative", f.decorative}, {"sha256", f.hash},
+                                    {"data", base64(*s.blobs.at(f.hash))}});
+    for (const auto &t : s.tables) {
+      const auto visible = visible_table(s, t);
+      auto value = table_value(visible).as_object();
+      std::set<std::string> cells;
+      V::Array content;
+      for (const auto &c : visible.cells) {
+        cells.insert(c.id);
+        content.emplace_back(V::Object{{"id", c.id}, {"row", c.row},
+            {"column", c.column}, {"text", s.formula_cells.contains(c.id)
+                ? displayed(c.id, s.formula_cells.at(c.id)) : c.text}});
+      }
+      value["cells"] = content;
+      value["id"] = t.occurrence;
+      value["kind"] = "table";
+      value["appearance"] = table_design::project(
+          s.table_styles.contains(t.occurrence) ? s.table_styles.at(t.occurrence)
+                                               : table_design::defaults(),
+          t.columns, visible.columns, visible.rows, cells);
+      blocks.emplace_back(value);
+    }
+    for (const auto &[id, e] : s.equations)
+      if (std::find(s.removed_equations.begin(), s.removed_equations.end(), id) == s.removed_equations.end()) {
+        auto value = e.as_object(); value["id"] = id; value["kind"] = "equation";
+        blocks.emplace_back(value);
+      }
+    for (const auto &u : s.formula_uses)
+      blocks.emplace_back(V::Object{{"id", u.occurrence}, {"kind", "result"},
+                                    {"text", displayed(u.occurrence, u.object)}});
+    for (const auto &r : s.rows)
+      rows.emplace_back(V::Object{{"children", array(r.children)},
+                                  {"first", r.first}, {"second", r.second}, {"gap", r.gap}});
+    for (const auto &[id, style] : s.presentation)
+      if (std::find(s.author.begin(), s.author.end(), id) != s.author.end())
+        presentation.emplace(id, V::Object{{"width", style.width},
+            {"horizontal", style.horizontal}, {"text_align", style.text_align},
+            {"vertical", style.vertical}});
+    auto captured=V::Object{{"protocol", "inde.web.objects"}, {"version", s.design_v1?2:1},
+        {"blocks", blocks}, {"author_order", array(s.author)},
+        {"visual_order", array(s.visual)}, {"rows", rows},
+        {"presentation", presentation}};
+    if(s.design_v1){auto public_design=s.design;
+      std::erase_if(public_design.objects,[&](const auto &entry){return std::find(s.author.begin(),s.author.end(),entry.first)==s.author.end();});
+      std::set<std::string> used;for(const auto &[id,props]:public_design.objects){(void)id;auto key=props.contains("style")?props.at("style").as_string():"";while(!key.empty() && used.insert(key).second)key=public_design.styles.at(key).parent;}
+      std::erase_if(public_design.styles,[&](const auto &entry){return !used.contains(entry.first);});
+      captured.emplace("design",editor::encode(public_design));
+    }
+    return V(captured);
+}
+} // namespace
+persistence::json::Value Session::publication_snapshot(
+    const std::filesystem::path &workspace, const std::string &project_id,
+    const project::Document &document) {
+  Db database(workspace / "obj01-piloto.sqlite3", true);
+  database.exec("PRAGMA query_only=ON; BEGIN");
+  const auto saved = Impl::read_saved(database, workspace, 5);
+  const auto working = Impl::read_saved(database, workspace, 5, true);
+  Query base(database, "SELECT base_revision,base_sha256 FROM working WHERE id=1");
+  if (!base.step() || base.integer(0) != saved.rev || base.string(1) != saved.hash)
+    throw std::runtime_error("A composição mudou durante a conferência. Reabra o Documento.");
+  formula::EntityContext entities(workspace.parent_path().parent_path().parent_path()/"data"/"project.sqlite3",project_id);
+  const auto resolver=entities.resolver();
+  const auto capture=[&](State s){s.entity_name=resolver;return capture_output(s,project_id,document);};
+  auto result = capture(working.state);
+  if (encode_json(capture(saved.state)) != encode_json(result))
+    throw std::runtime_error("Salve a composição antes de preparar o Site; há alterações ainda não confirmadas.");
+  return result;
 }
 Session::Session(const std::filesystem::path &path,
                  const std::string &project_id,
@@ -3686,8 +3897,14 @@ Session::Session(const std::filesystem::path &path,
            persistence::encode_document_snapshot(document))
     fail("native_document_source_changed");
 }
+persistence::json::Value Session::output_snapshot() const {
+  if(!impl_->native_document)fail("native_document_required");
+  auto state=impl_->working;state.entity_name=impl_->entity_resolver();
+  return capture_output(state,state.project,current_document());
+}
 project::Document Session::current_document() const {
-  return persistence::decode_document_snapshot(impl_->working.working_text);
+  if(!impl_->working.p2c)return persistence::decode_document_snapshot(impl_->working.working_text);
+  return impl_->view_projection()->source_snapshot();
 }
 void Session::synchronize_document(const project::Document &document) {
   if (!impl_->native_document)
@@ -3695,8 +3912,7 @@ void Session::synchronize_document(const project::Document &document) {
   if (impl_->uncertain)
     fail("persistence_outcome_uncertain");
   const auto bytes = persistence::encode_document_snapshot(document);
-  const auto original =
-      persistence::decode_document_snapshot(impl_->working.source);
+  const auto &original = impl_->original_document();
   if (document.id != original.id)
     fail("working_document_identity_changed");
   if (impl_->working.live_document_v1 && impl_->working.working_text == bytes)
@@ -3716,7 +3932,7 @@ void Session::synchronize_document(const project::Document &document) {
     impl_->increment();
     return;
   }
-  const auto checked_owner = compat::read_document(impl_->working.project, document);
+  auto checked_owner = compat::read_document(impl_->working.project, document);
   if (!checked_owner.projection ||
       checked_owner.projection->source().snapshot_sha256 != sha(bytes))
     fail("invalid_live_document");
@@ -3736,13 +3952,16 @@ void Session::synchronize_document(const project::Document &document) {
   // immediately invalidates it, including histories of authorial moves.
   std::string prior_bytes, prior_project;
   std::unique_ptr<compat::DocumentReadProjection> prior_projection;
+  const auto *current_projection=impl_->view_projection();
   const auto rebase = [&](State &s) {
-    if (!prior_projection || prior_bytes != s.working_text || prior_project != s.project) {
+    const bool current=s.working_text==impl_->working.working_text && s.project==impl_->working.project &&
+      s.source_hash==impl_->working.source_hash && s.p2c==impl_->working.p2c;
+    if (!current && (!prior_projection || prior_bytes != s.working_text || prior_project != s.project)) {
       prior_projection = projection(s);
       prior_bytes = s.working_text;
       prior_project = s.project;
     }
-    const auto &before = prior_projection;
+    const auto *before = current?current_projection:prior_projection.get();
     const bool aligned = s.author == s.visual;
     s.live_document_v1 = true;
     s.composition_v2 = s.table_design_v1 = s.table_structure_v1 =
@@ -3795,12 +4014,36 @@ void Session::synchronize_document(const project::Document &document) {
           if (at != s.visual.end())
             break;
         }
+        // Prose insertion anchors must not enter an existing visual unit.
+        // Non-text pairs can have a different author order; an anchor at their
+        // second member means before the whole row, not between its objects.
+        if(at!=s.visual.end())for(const auto &row:s.rows) {
+          if(row.children.back()!=*at || old_ids.contains(row.children.front()) ||
+             old_ids.contains(row.children.back()) || new_ids.contains(row.children.front()) ||
+             new_ids.contains(row.children.back()))continue;
+          const auto first=std::find(s.visual.begin(),s.visual.end(),row.children.front());
+          if(first!=s.visual.end() && std::next(first)==at){at=first;break;}
+        }
         s.visual.insert(at, id);
       }
     }
     std::erase_if(s.presentation, [&](const auto &entry) {
       return old_ids.contains(entry.first) && !new_ids.contains(entry.first);
     });
+    std::set<std::string> retained=new_ids;
+    for(const auto &id:document.paragraphs.retired)retained.insert("obj01/occurrence/"+s.project+"/"+document.id+"/"+id);
+    std::erase_if(s.design.objects,[&](const auto &entry){return entry.first.starts_with("obj01/occurrence/") && !retained.contains(entry.first);});
+    // Enter inherits paragraph typography, not a floating rectangle or group.
+    std::string preceding;
+    for(const auto &paragraph:after->paragraphs()){
+      const auto &id=paragraph.occurrence_id;
+      if(!old_ids.contains(id) && !s.design.objects.contains(id) && s.design.objects.contains(preceding)){
+        editor::Properties inherited;
+        for(const auto &[key,value]:s.design.objects.at(preceding))if(key.starts_with("p_") || key=="style" || key=="font_family" || key=="font_size" || key=="ink" || key=="bold" || key=="italic")inherited.emplace(key,value);
+        if(!inherited.empty())s.design.objects.emplace(id,std::move(inherited));
+      }
+      preceding=id;
+    }
     std::erase_if(s.rows, [&](const auto &row) {
       const auto at =
           std::find(s.visual.begin(), s.visual.end(), row.children.front());
@@ -3824,11 +4067,14 @@ void Session::synchronize_document(const project::Document &document) {
     fail("history_budget_limit");
   if (impl_->revision == std::numeric_limits<std::int64_t>::max())
     fail("revision_limit");
-  impl_->checkpoint(candidate);
+  impl_->checkpoint(candidate,impl_->reference(),&owner_validation);
   impl_->working = std::move(candidate);
   impl_->undo.swap(past);
   impl_->redo.swap(future);
   impl_->increment();
+  Impl::ProjectionCache checked{impl_->working.project,impl_->working.working_text,
+    impl_->working.source_hash,impl_->working.p2c,std::move(checked_owner.projection)};
+  impl_->view_projection_cache.emplace(std::move(checked));
 }
 Session::~Session() = default;
 persistence::json::Value Session::request(const persistence::json::Value &v) {

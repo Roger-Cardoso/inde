@@ -477,6 +477,13 @@ Book example(const std::string &work) {
   }
   return b;
 }
+Book public_book(const Book &book) {
+  validate(book);auto out=book;std::set<std::string> used;
+  for(auto &panel:out.panels){if(!panel.image.empty())used.insert(panel.image);
+    for(auto &element:panel.elements){element.source_document.clear();element.source_hash.clear();if(!element.font_asset.empty())used.insert(element.font_asset);}}
+  std::erase_if(out.assets,[&](const auto &pair){return !used.contains(pair.first) && !pair.second.mime.starts_with("font/");});
+  return out;
+}
 V public_snapshot(const Book &b, const V &site,
                   const std::filesystem::path &resources) {
   validate(b);

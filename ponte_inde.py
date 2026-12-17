@@ -24,6 +24,8 @@ def project_work(snapshot):
         if unit['type'] != 'chapter' or unit.get('parent_id') is not None or len(unit['documents']) != 1:
             raise ValueError('Este corte exige capítulos de nível superior com um Documento selecionado cada.')
         for source in unit['documents']:
+            if source.get('objects') is not None:
+                raise ValueError('Use o publicador nativo do INDE para preservar a composição por objetos.')
             if source['id'] in seen:
                 raise ValueError('Documento duplicado na seleção de produção.')
             seen.add(source['id'])

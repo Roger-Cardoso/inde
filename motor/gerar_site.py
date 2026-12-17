@@ -13,7 +13,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hierarquia import ordenados, validar as validar_hierarquia
 from estado_publicacao import assinatura_fontes
-from exportar_offline import exportar
+from exportar_offline import exportar, exportar_leitor
 from personagens import validar_participacoes
 from configuracao_site import carregar as carregar_configuracao,validar_opcao,manifesto_comentarios
 from contrato_semantico import validar_referencias
@@ -222,6 +222,8 @@ def gerar(root=ROOT, destino=None):
             for relativo,p in arquivos:
                 alvo=out/pasta/relativo;exigir(not alvo.exists() or relativo in recursos_publicados,'Recurso sobrepõe uma página pública: '+relativo);recursos_publicados.add(relativo);alvo.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(p,alvo)
             (out/pasta/'offline.html').write_text(exportar(info,estrutura,arquivos,root),encoding='utf-8')
+            (out/pasta/'leitor-autocontido.html').write_text(
+                exportar_leitor(info,estrutura,arquivos,root),encoding='utf-8')
             item={k:info[k] for k in ('id_obra','slug','titulo','autor','sinopse','capa_url','status','formato','tags','temas','generos','total_capitulos','total_palavras','ordem_catalogo','url_publica','endereco_publico') if k in info}
             item['ultima_publicacao']=max(c['publicado_em'] for s in estrutura['sagas'] for v in s['volumes'] for a in v['arcos'] for c in a['capitulos'])
             catalogo.append(item)

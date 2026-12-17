@@ -1,4 +1,6 @@
 #include "publication_service.hpp"
+#include "editorial_production.hpp"
+#include "comic_service.hpp"
 #include "object_composite_pilot.hpp"
 #include "inde/project/manifest.hpp"
 #include <glib.h>
@@ -23,7 +25,14 @@ Site load_site(DB &db,const std::string &id){
   auto q=db.prepare("SELECT payload,revision,removed FROM sites WHERE id=?");q.bind(1,id);
   require(q.step(),"Site não encontrado");auto value=persistence::json::parse(q.column_text(0));
   const auto schema=db.query_text("SELECT value FROM metadata WHERE key='schema'");
-  require((schema=="1" && value.as_object().size()==12) || ((schema=="2" || schema=="3") && value.as_object().size()==13 && value.as_object().contains("catalog")),"O Site não corresponde à versão da extensão");
+  const auto &fields=value.as_object();
+  const bool catalog=fields.contains("catalog");
+  const bool community=fields.contains("community");
+  const bool comics=fields.contains("comics");
+  require((schema=="1" && fields.size()==12) ||
+          (schema=="2" && fields.size()==13 && catalog) ||
+          (schema=="3" && catalog && fields.size()==13U+std::size_t(community)+std::size_t(comics)),
+          "O Site não corresponde à versão da extensão");
   auto s=site_from_json(value);
   require(s.id==id && s.revision==q.column_integer(1) && s.removed==bool(q.column_integer(2)),"Registro de Site inconsistente");return s;
 }
@@ -59,15 +68,46 @@ std::vector<Edition> read_editions(DB &db,const std::string &site,bool removed){
   std::vector<Edition> out;while(q.step())out.push_back(load_edition(db,q.column_text(0)));return out;
 }
 }
-V encode(const Site &s){return O{{"id",s.id},{"name",s.name},{"author",s.author},{"description",s.description},
+std::string pages_base_path(const Site &s){
+  const auto slash=s.repository.find('/');
+  require(slash!=std::string::npos && slash+1<s.repository.size(),"Informe o repositório para conferir o endereço do Pages");
+  const auto repo=s.repository.substr(slash+1);auto lower=[](std::string v){for(auto &c:v)c=g_ascii_tolower(c);return v;};
+  const auto uri=g_uri_parse(s.origin.c_str(),G_URI_FLAGS_NONE,nullptr);require(uri && g_uri_get_host(uri),"Informe a origem HTTPS do Site");
+  const auto host=lower(g_uri_get_host(uri));g_uri_unref(uri);
+  if(!host.ends_with(".github.io"))return {};
+  return lower(repo)==host?std::string{}:"/"+repo;
+}
+void validate_pages_location(const Site &s){
+  if(s.destination!="github")return;
+  const auto expected=pages_base_path(s);
+  require(s.base_path==expected,expected.empty()?"Este domínio próprio do Pages publica na raiz. Use Ajustar caminho para GitHub Pages e salve o Site; /biblioteca produziria links para uma pasta inexistente.":"O caminho base do GitHub Pages deve ser "+expected+" (incluindo maiúsculas). Use Ajustar caminho para GitHub Pages e salve o Site.");
+}
+V encode(const Site &s){O value{{"id",s.id},{"name",s.name},{"author",s.author},{"description",s.description},
   {"theme",s.theme},{"origin",s.origin},{"base_path",s.base_path},{"destination",s.destination},
-  {"repository",s.repository},{"branch",s.branch},{"revision",s.revision},{"removed",s.removed},{"catalog",strings(s.catalog)}};}
+  {"repository",s.repository},{"branch",s.branch},{"revision",s.revision},{"removed",s.removed},{"catalog",strings(s.catalog)}};
+  if(!s.comics.empty())value.emplace("comics",strings(s.comics));
+  const auto &c=s.community;
+  if(!c.api.empty() || !c.public_key.empty() || c.comments || c.reactions)
+    value.emplace("community",O{{"api",c.api},{"public_key",c.public_key},
+                                {"comments",c.comments},{"reactions",c.reactions}});
+  return value;
+}
 Site site_from_json(const V &v){
-  require(v.as_object().size()==12 || (v.as_object().size()==13 && v.as_object().contains("catalog")),"Formato de Site incompatível");Site s;
+  const auto &fields=v.as_object();
+  require(fields.size()==12 || (fields.contains("catalog") &&
+          fields.size()==13U+std::size_t(fields.contains("community"))+std::size_t(fields.contains("comics"))),
+          "Formato de Site incompatível");Site s;
+  if(fields.contains("comics"))for(const auto &id:v.at("comics").as_array())s.comics.push_back(id.as_string());
   s.id=text(v,"id");s.name=text(v,"name");s.author=text(v,"author");s.description=text(v,"description");
   s.theme=text(v,"theme");s.origin=text(v,"origin");s.base_path=text(v,"base_path");s.destination=text(v,"destination");
   s.repository=text(v,"repository");s.branch=text(v,"branch");s.revision=v.at("revision").as_integer();s.removed=v.at("removed").as_boolean();
   if(v.as_object().contains("catalog"))for(const auto &id:v.at("catalog").as_array())s.catalog.push_back(id.as_string());
+  if(fields.contains("community")){
+    const auto &c=v.at("community");
+    require(c.as_object().size()==4,"Configuração pública de discussões incompatível");
+    s.community={text(c,"api"),text(c,"public_key"),c.at("comments").as_boolean(),
+                 c.at("reactions").as_boolean()};
+  }
   return s;
 }
 V encode(const Edition &e){
@@ -133,6 +173,13 @@ std::unique_ptr<DB> Service::writable_database(bool create)const{
 void Service::validate_catalog(const Site &s)const{
   require(s.catalog.size()<=100,"O catálogo deste laboratório aceita até 100 Obras; nada foi truncado");
   std::set<std::string> ids,works,slugs;
+  require(s.comics.size()<=100,"Selecione até 100 comics; nada foi truncado");
+  comic::Service comics(const_cast<Service &>(*this));std::set<std::string> comic_ids;
+  for(const auto &id:s.comics){const auto b=comics.book(id);comic::validate(b);
+    require(!b.removed && comic_ids.insert(id).second,"Comic retirado ou repetido no catálogo");
+    require(std::ranges::any_of(source_.catalog().works,[&](const auto &w){return w.id==b.work_id;}),"Obra do comic ausente");
+  }
+
   for(const auto &id:s.catalog){
     const auto e=edition(id);
     require(e.site_id==s.id && !e.removed && ids.insert(id).second,"Edição do catálogo ausente, retirada, repetida ou de outro Site");
@@ -140,13 +187,26 @@ void Service::validate_catalog(const Site &s)const{
     require(slugs.insert(e.slug).second,"Endereços públicos repetidos no catálogo");if(!e.public_identity.is_null())for(const auto &alias:e.public_identity.at("aliases").as_array())require(slugs.insert(alias.as_string()).second,"Alias público já utilizado no catálogo");
   }
 }
+Site Service::update_catalog(const std::string &id,std::int64_t expected,const std::vector<std::string> &editions,const std::vector<std::string> &comics){
+  auto owner=site(id);owner.catalog=editions;owner.comics=comics;return update_site(owner,expected);
+}
 Site Service::update_catalog(const std::string &id,std::int64_t expected,const std::vector<std::string> &editions){
   auto owner=site(id);owner.catalog=editions;return update_site(owner,expected);
 }
 V Service::capture_catalog(const Site &s)const{
-  require(!s.removed,"Restaure o Site antes de preparar");validate_catalog(s);A items;
+  require(!s.removed,"Restaure o Site antes de preparar");validate_pages_location(s);validate_catalog(s);A items;
   for(const auto &id:s.catalog){const auto e=edition(id);items.emplace_back(O{{"edition",encode(e)},{"snapshot",capture(e,s)}});}
-  bool bound=false;for(const auto &item:items)bound=bound||item.at("snapshot").at("version").as_integer()==2;return O{{"protocol","inde.web.catalog"},{"version",bound?2:1},{"site",encode(s)},{"editions",items}};
+  bool bound=false;for(const auto &item:items)bound=bound||item.at("snapshot").at("version").as_integer()==2;
+  O result{{"protocol","inde.web.catalog"},{"version",bound?2:1},{"site",encode(s)},{"editions",items}};
+  if(!s.comics.empty()){
+    comic::Service comics(const_cast<Service &>(*this));A selected;
+    for(const auto &id:s.comics){const auto book=comics.book(id);const auto &works=source_.catalog().works;
+      const auto w=std::ranges::find_if(works,[&](const auto &work){return work.id==book.work_id;});
+      selected.emplace_back(O{{"book",comic::encode(comic::public_book(book))},{"work",O{{"id",w->id},{"title",w->title},{"synopsis",w->synopsis}}}});
+    }
+    result.emplace("comics",std::move(selected));result["version"]=3;
+  }
+  return result;
 }
 Prepared Service::prepare_catalog(const std::string &id,std::int64_t expected){
   const auto owner=site(id);require(owner.revision==expected,"O Site mudou. Recarregue antes de preparar");const auto payload=capture_catalog(owner);
@@ -180,12 +240,29 @@ void Service::validate_site(const Site &s)const{
   }
   if(s.destination=="github"){
     require(!s.origin.empty(),"Informe a origem pública para preparar GitHub");
+    validate_pages_location(s);
     require(std::regex_match(s.repository,std::regex("[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+")),"Repositório inválido; use proprietario/nome");
     require(std::regex_match(s.branch,std::regex("[A-Za-z0-9][A-Za-z0-9_./-]{0,100}")) && s.branch.find("..")==std::string::npos && s.branch.find("//")==std::string::npos && s.branch.back()!='/',"Branch inválida");
   }
+  const auto &community=s.community;
+  if(!community.api.empty()){
+    auto *uri=g_uri_parse(community.api.c_str(),G_URI_FLAGS_NONE,nullptr);
+    const bool valid=uri && std::string(g_uri_get_scheme(uri)?g_uri_get_scheme(uri):"")=="https" &&
+      g_uri_get_host(uri) && !g_uri_get_userinfo(uri) && g_uri_get_port(uri)==-1 &&
+      std::string(g_uri_get_path(uri)?g_uri_get_path(uri):"").empty() &&
+      !g_uri_get_query(uri) && !g_uri_get_fragment(uri);
+    if(uri)g_uri_unref(uri);
+    require(valid,"Use a origem HTTPS do serviço de comentários, sem caminho.");
+  }
+  require(community.public_key.empty() ||
+          std::regex_match(community.public_key,std::regex("[A-Za-z0-9_-]{1,100}")),
+          "Chave pública do Turnstile inválida.");
+  require((!community.comments && !community.reactions) ||
+          (!s.origin.empty() && !community.api.empty() && !community.public_key.empty()),
+          "Informe a origem do Site, a origem do serviço e a chave pública antes de ativar comentários ou reações.");
 }
 Site Service::create_site(Site s){
-  validate_site(s);require(s.catalog.empty(),"Crie o Site antes de escolher suas Edições");auto db=writable_database(true);TX tx(*db);s.id=project::new_uuid();s.revision=1;s.removed=false;
+  validate_site(s);require(s.catalog.empty() && s.comics.empty(),"Crie o Site antes de escolher suas Edições e comics");auto db=writable_database(true);TX tx(*db);s.id=project::new_uuid();s.revision=1;s.removed=false;
   auto q=db->prepare("INSERT INTO sites(id,revision,removed,payload) VALUES(?,?,0,?)");q.bind(1,s.id);q.bind(2,s.revision);q.bind(3,dump(encode(s)));q.run();
   audit(*db,"create-site",s.id,V{},encode(s));tx.commit();return s;
 }
@@ -209,8 +286,9 @@ void Service::validate_edition(Edition &e,bool allocate)const{
   require(std::any_of(works.begin(),works.end(),[&](const auto &w){return w.id==e.work_id;}),"A Obra da Edição não existe mais");
   const auto structures=source_.structures().editorial_structures(e.work_id);
   require(std::any_of(structures.begin(),structures.end(),[&](const auto &s){return s.id==e.structure_id;}),"A estrutura da Edição está ausente");
-  auto nodes=source_.structural_nodes_for_work(e.work_id);
+  auto nodes=source_.structural_nodes_for_work(e.work_id,e.structure_id);
   std::erase_if(nodes,[&](const auto &n){return n.structure_id!=e.structure_id;});
+  const auto organization=editorial::read(source_);std::map<std::string,std::optional<std::string>> membership;for(const auto &org:organization.organizations)if(org.structure==e.structure_id)for(const auto &p:org.placements)membership.emplace(p.document,p.node);
   std::set<std::string> docs;std::set<std::int64_t> numbers;
   require(e.next_number>=1 && e.next_number<=1000000 && e.public_numbers.size()<=10000,"Reserva de endereços inválida");
   for(const auto &[id,n]:e.public_numbers){require(!id.empty() && n>0 && n<e.next_number && numbers.insert(n).second,"Número público repetido ou não reservado");}
@@ -220,7 +298,7 @@ void Service::validate_edition(Edition &e,bool allocate)const{
     require(c.heading || !c.documents.empty(),"Seleção vazia; remova explicitamente a unidade");
     for(const auto &doc_id:c.documents){
       const auto doc=source_.writing().document(doc_id);
-      require(doc && doc->editorial_node_id==id && docs.insert(doc_id).second,"Documento ausente, duplicado ou fora da unidade selecionada");
+      require(doc && membership.contains(doc_id) && membership.at(doc_id)==id && docs.insert(doc_id).second,"Documento ausente, duplicado ou fora da unidade selecionada");
       require(allocate || e.public_numbers.contains(doc_id),"Documento sem número público reservado");
     }
   }
@@ -264,24 +342,21 @@ V Service::capture(const Edition &edition,const Site &s)const{
     std::ifstream input(imported);const auto receipt=persistence::json::parse(std::string{std::istreambuf_iterator<char>(input),{}});
     require(receipt.at("work_id").as_string()!=edition.work_id || !edition.public_identity.is_null(),"Esta Obra importada ainda precisa reconciliar suas identidades públicas antes de gerar o Site");
   }
-  auto e=edition;validate_edition(e,false);require(!e.removed && !s.removed,"Restaure o Site e a Edição antes de preparar");
+  validate_pages_location(s);auto e=edition;validate_edition(e,false);require(!e.removed && !s.removed,"Restaure o Site e a Edição antes de preparar");
   const auto &works=source_.catalog().works;const auto w=std::find_if(works.begin(),works.end(),[&](const auto &value){return value.id==e.work_id;});
-  std::vector<project::StructuralNode> nodes;for(const auto &n:source_.structural_nodes_for_work(e.work_id))if(n.structure_id==e.structure_id)nodes.push_back(n);
+  std::vector<project::StructuralNode> nodes;for(const auto &n:source_.structural_nodes_for_work(e.work_id,e.structure_id))if(n.structure_id==e.structure_id)nodes.push_back(n);
   application::ProductionOptions options;options.author=s.author;options.profile=application::ProductionProfile::Reading;
-  const auto production=application::prepare_work_production(project().manifest().project_id,e.structure_id,*w,nodes,source_.writing().documents(),e.choices,options);
-  for(const auto &unit:production.units)for(const auto &doc:unit.documents)
-    require(!std::filesystem::exists(project().path()/"documents"/"composed"/doc.id/"obj01-piloto.sqlite3") ||
-      objects::pilot::Session::plain_text_compatible(project().path()/"documents"/"composed"/doc.id,project().manifest().project_id,doc),
-      "Este documento possui composição por objetos ou uma composição que não pôde ser conferida. O publicador atual não traduz esse conteúdo; nenhuma edição incompleta será gerada.");
+  const auto production=editorial::prepare(source_,e.structure_id,*w,nodes,source_.writing().documents(),e.choices,options);
   std::vector<project::NarrativeEntity> entities;const auto types=source_.narrative().entity_types();
   for(const auto &id:e.entities){const auto entity=*source_.narrative().entity(id);
-    require(std::any_of(types.begin(),types.end(),[&](const auto &t){return t.id==entity.entity_type_id && t.key=="character";}),"Este tipo de entidade ainda não tem projeção web");entities.push_back(entity);}
-  auto result=snapshot(production,entities).as_object();A units;
+    require(std::any_of(types.begin(),types.end(),[&](const auto &t){return t.id==entity.entity_type_id;}),"Tipo da entidade selecionada ausente");entities.push_back(entity);}
+  auto result=snapshot(production,entities,project().path()).as_object();A units;
   for(const auto &unit:result.at("units").as_array()){
     auto u=unit.as_object();A documents;
     for(const auto &doc:u.at("documents").as_array()){auto d=doc.as_object();d.emplace("public_number",e.public_numbers.at(text(doc,"id")));documents.emplace_back(d);}
     u["documents"]=documents;units.emplace_back(u);
   }
+  A public_entities;for(const auto &entity:entities){const auto type=std::ranges::find_if(types,[&](const auto &t){return t.id==entity.entity_type_id;});public_entities.emplace_back(O{{"id",entity.id},{"name",entity.name},{"summary",entity.summary},{"type",type->key}});}result["entities"]=public_entities;
   result["units"]=units;if(!e.public_identity.is_null()){result["public_identity"]=e.public_identity;result["version"]=2;}return result;
 }
 Prepared Service::prepare(const std::string &id,std::int64_t expected_site,std::int64_t expected_edition){
@@ -334,7 +409,7 @@ void Service::adopt_project_copy(const std::string &previous){
   require(db.query_text("SELECT value FROM metadata WHERE key='project_id'")==previous,"A origem da cópia mudou");
   auto q=db.prepare("UPDATE metadata SET value=? WHERE key='project_id'");q.bind(1,project().manifest().project_id);q.run();
   auto sites_query=db.prepare("SELECT id FROM sites");std::vector<Site> all;while(sites_query.step())all.push_back(load_site(db,sites_query.column_text(0)));
-  for(auto &s:all){const auto before=s;s.destination="local";s.repository.clear();s.origin.clear();++s.revision;write_site(db,s);audit(db,"adopt-project-copy",s.id,encode(before),encode(s));}
+  for(auto &s:all){const auto before=s;s.destination="local";s.repository.clear();s.origin.clear();s.community={};++s.revision;write_site(db,s);audit(db,"adopt-project-copy",s.id,encode(before),encode(s));}
   tx.commit();
 }
 }

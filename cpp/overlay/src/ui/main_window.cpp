@@ -1,6 +1,7 @@
 #include "inde/ui/author_diagnostics.hpp"
 #include "inde/ui/main_window.hpp"
 #include "project_file_session.hpp"
+#include "attribute_growth_ui.hpp"
 #include "publication_ui.hpp"
 #include "comic_service.hpp"
 #include "inde/application/contextual_planning.hpp"
@@ -26,6 +27,7 @@ MainWindow::MainWindow(std::optional<std::filesystem::path> initial_project)
     : proofreading_service_(dictionary_store_, spelling_provider_),
       proofreading_controller_(proofreading_service_) {
   install_application_theme();
+  writing_workspace_.set_prediction_dictionary_provider(prediction::personal_dictionary_provider(proofreading_service_));
 
 auto display = Gdk::Display::get_default();
   if (display) {
@@ -39,6 +41,7 @@ auto display = Gdk::Display::get_default();
   build_ui();
   setup_actions();
   setup_keyboard();
+  setup_focused_navigation();
   setup_file_confirmation();
   modal_host_.signal_active_changed().connect([this](bool active){header_.set_sensitive(!active && !file_task_);});
   setup_menus();
@@ -55,7 +58,7 @@ auto display = Gdk::Display::get_default();
 }
 
 void MainWindow::show_objects(){ if(workspace_shell_.current()!=WorkspaceId::Writing)show_workspace(WorkspaceId::Writing); writing_workspace_.show_document_objects(); }
-MainWindow::~MainWindow() { stop_file_confirmation(); publication_retry_.disconnect(); if(publication_token_)modal_host_.dismiss_dialog(publication_token_); publication_page_.reset(); context_save_.disconnect(); maximize_idle_.disconnect(); }
+MainWindow::~MainWindow() { if(navigation_token_)modal_host_.dismiss_dialog(navigation_token_);g_weak_ref_clear(&navigation_focus_); stop_file_confirmation(); publication_retry_.disconnect(); if(publication_token_)modal_host_.dismiss_dialog(publication_token_); publication_page_.reset(); context_save_.disconnect(); maximize_idle_.disconnect(); }
 
 void MainWindow::build_ui() {
   add_css_class("inde-window");
@@ -93,8 +96,12 @@ void MainWindow::build_ui() {
   application_menu_.add_css_class("header-action");
   application_menu_.add_css_class("circular");
 
+  header_.pack_start(workspace_shell_.area_selector());
   header_.pack_start(new_button_);
   header_.pack_start(open_button_);
+  header_.pack_start(save_button_);
+  commands_button_.set_name("editor-command-search");
+  commands_button_.set_tooltip_text("Buscar ferramentas e comandos (Ctrl+Shift+P)");
   header_.pack_start(publication_button_);
   publication_button_.set_action_name("win.web-publication");
   header_.pack_end(application_menu_);
@@ -197,11 +204,16 @@ void MainWindow::build_ui() {
         show_workspace(WorkspaceId::Cartography);
         cartography_workspace_.reveal_entity(id);
       });
+  planning_workspace_.signal_attribute_growth_requested().connect([this](const std::string &id) {
+    try { show_attribute_growth(*this, service_, id); }
+    catch (const std::exception &error) { status_bar_.set_text(error.what()); }
+  });
   workspace_shell_.show(WorkspaceId::Catalog);
   catalog_workspace_.signal_status_message().connect(
       [this](const Glib::ustring &message) { status_bar_.set_text(project_file_ ? Glib::ustring("Na área de trabalho: ")+message : message); });
   catalog_workspace_.signal_vocabulary_changed().connect([this] {
     workspace_shell_.refresh_vocabulary();
+    apply_focused_pages();
     setup_menus();
     if (workspace_shell_.current() == WorkspaceId::Catalog)
       status_bar_.set_text(author::catalog_name());
@@ -281,8 +293,13 @@ void MainWindow::build_ui() {
   });
   writing_workspace_.signal_entity_source_requested().connect(
       [this](const std::string &entity_id) {
-        show_workspace(WorkspaceId::Planning);
-        planning_workspace_.reveal_entity(entity_id);
+        const auto origin=capture_context();
+        try {
+          writing_workspace_.flush_changes();
+          if(!service_.narrative().entity(entity_id))throw std::runtime_error("Elemento retirado do projeto");
+          show_workspace(WorkspaceId::Planning);planning_workspace_.reveal_entity(entity_id);
+          builder_return_context_=origin;update_builder_return();remember_context();
+        }catch(...){restore_context(origin);throw;}
       });
   writing_workspace_.signal_editorial_source_requested().connect(
       [this](const std::string &node_id) {
@@ -319,7 +336,9 @@ void MainWindow::refresh_recents() {
   recent_title_.set_visible(!recents.empty());
   recent_list_.set_visible(!recents.empty());
   for (const auto &path : recents) {
-    auto *button = Gtk::make_managed<Gtk::Button>(path.stem().string());
+    std::error_code error;
+    const bool old_directory=std::filesystem::is_directory(std::filesystem::symlink_status(path,error));
+    auto *button = Gtk::make_managed<Gtk::Button>(path.stem().string() + (old_directory ? " — importar pasta antiga" : ""));
     button->set_tooltip_text(path.string());
     button->set_halign(Gtk::Align::FILL);
     button->signal_clicked().connect([this, path] { open_project_at(path); });
@@ -347,6 +366,7 @@ void MainWindow::update_project_view() {
   publication_button_.set_sensitive(true);
   stack_.set_visible_child("project");
   refresh_recents();
+  load_navigation_memory();
   const auto group = project_preference_group(current->manifest().project_id);
   const auto preferences = ui_preferences(group, {"context-v1", "workspace", "document"});
   if(restored_project_id_!=current->manifest().project_id) {
@@ -354,14 +374,17 @@ void MainWindow::update_project_view() {
     pending_views_.clear();
     const auto &context=preferences.at("context-v1");
     if(!context.empty()) {
-      try { restore_context(parse_view_state(context));return; }
+      try { restore_context(parse_view_state(context));
+        const auto saved=navigation_memory_.find(navigation_destination_);
+        if(navigation_destination_.starts_with("publication/") && saved!=navigation_memory_.end()) {const auto snapshot=saved->second;Glib::signal_idle().connect_once(sigc::track_obj([this,snapshot]{try{restore_navigation_snapshot(snapshot);}catch(const std::exception &e){show_error("Localização indisponível",e);}},*this));}
+        return; }
       catch(const std::exception &error) {
         pending_views_.clear();
         status_bar_.set_text(std::string("Contexto salvo indisponível; Projeto preservado: ")+author::diagnostic(error.what()));
       }
     }
   }
-  auto workspace = WorkspaceId::Writing;
+  auto workspace = service_.catalog().works.empty()?WorkspaceId::Catalog:WorkspaceId::Writing;
   const auto &saved_workspace = preferences.at("workspace");
   for (const auto candidate : {WorkspaceId::Catalog, WorkspaceId::Planning,
        WorkspaceId::Editorial, WorkspaceId::Graphs, WorkspaceId::Cartography, WorkspaceId::Review, WorkspaceId::Comic})
@@ -430,6 +453,7 @@ void MainWindow::refresh_workspace(WorkspaceId workspace) {
 }
 
 void MainWindow::show_workspace(WorkspaceId workspace) {
+  if(!before_workspace_change(workspace))return;
   if(modal_host_.has_dialog())return;
   if(workspace_shell_.current()==WorkspaceId::Comic && workspace!=WorkspaceId::Comic && !comic_workspace_.can_switch()){workspace_shell_.show(WorkspaceId::Comic);return;}
   const bool preserve_maximized = is_maximized();
@@ -443,6 +467,10 @@ void MainWindow::show_workspace(WorkspaceId workspace) {
     }
   }
   if (workspace != WorkspaceId::Writing) focus_button_.set_active(false);
+  if(service_.current()&&!restoring_context_&&workspace!=workspace_shell_.current()) {
+    const auto key=std::string(workspace_name(workspace_shell_.current()));
+    const auto snapshot=capture_context();if(snapshot.as_object().contains(key))pending_views_[key]=snapshot.at(key);
+  }
   refresh_workspace(workspace);
   context_warning_.clear();
   restore_pending_view(workspace);
@@ -471,6 +499,7 @@ void MainWindow::show_workspace(WorkspaceId workspace) {
   else
     status_bar_.set_text("Manuscrito");
   if(!context_warning_.empty())status_bar_.set_text(context_warning_);
+  apply_focused_pages();
   remember_context();
   maximize_idle_.disconnect();
   if (preserve_maximized)
@@ -483,11 +512,20 @@ void MainWindow::show_workspace(WorkspaceId workspace) {
 
 void MainWindow::setup_actions() {
   add_action("new-project-file", [this]{choose_project_file(true);});
+  add_action("import-project-directory", sigc::mem_fun(*this,&MainWindow::choose_directory_import));
+  add_action("project-file-recovery", sigc::mem_fun(*this,&MainWindow::show_file_recovery));
   add_action("open-project-file", [this]{choose_project_file(false);});
   add_action("copy-project-file", sigc::mem_fun(*this,&MainWindow::copy_project_file));
   add_action("project-file-history", sigc::mem_fun(*this,&MainWindow::show_file_history));
   add_action("document-objects", sigc::mem_fun(*this, &MainWindow::show_objects));
   add_action("web-publication", sigc::mem_fun(*this, &MainWindow::show_publication));
+  add_action("sigmoid-calculator", [this] {
+    try {
+      show_attribute_growth(*this, service_);
+    } catch (const std::exception &error) {
+      status_bar_.set_text(error.what());
+    }
+  });
   add_action("toggle-focus", [this] {
     if (!modal_host_.has_dialog() && service_.current() && workspace_shell_.current() == WorkspaceId::Writing)
       focus_button_.set_active(!focus_button_.get_active());
@@ -495,7 +533,7 @@ void MainWindow::setup_actions() {
   add_action("theme-light", [] { set_application_theme(ThemeMode::Light); });
   add_action("theme-dark", [] { set_application_theme(ThemeMode::Dark); });
   add_action("theme-system", [] { set_application_theme(ThemeMode::System); });
-  add_action("toggle-menubar", [this] { menu_bar_.set_visible(!menu_bar_.get_visible()); });
+  add_action("toggle-menubar", [this] { open_navigation(); });
   add_action("new-project", sigc::mem_fun(*this, &MainWindow::create_project));
   add_action("open-project", sigc::mem_fun(*this, &MainWindow::open_project));
   add_action("save-project", sigc::mem_fun(*this, &MainWindow::save_project));
@@ -551,9 +589,9 @@ void MainWindow::setup_actions() {
 void MainWindow::setup_menus() {
   const auto file = Gio::Menu::create();
   file->append("Novo projeto", "win.new-project");
-  file->append("Novo arquivo único .inde…", "win.new-project-file");
-  file->append("Abrir arquivo único .inde…", "win.open-project-file");
-  file->append("Salvar cópia em arquivo único…", "win.copy-project-file");
+  file->append("Importar projeto antigo em pasta…", "win.import-project-directory");
+  file->append("Áreas de recuperação…", "win.project-file-recovery");
+
   file->append("Estados do arquivo único…", "win.project-file-history");
   file->append("Abrir projeto…", "win.open-project");
   file->append("Salvar", "win.save-project");
@@ -590,6 +628,7 @@ void MainWindow::setup_menus() {
   const auto tools = Gio::Menu::create();
   tools->append("Revisar campo atual", "win.proofread-current");
   tools->append("Dicionários…", "win.manage-dictionaries");
+  tools->append("Dinâmica de atributo…", "win.sigmoid-calculator");
 
   const auto help = Gio::Menu::create();
   help->append("Comandos…", "win.command-palette");
@@ -630,16 +669,15 @@ void MainWindow::set_focus_mode(bool focused) {
   open_button_.set_visible(!focused);
   if (focused) menu_bar_.set_visible(false);
   set_ui_preference("appearance", "focus", focused ? "true" : "false");
+  apply_focused_pages();
 }
 
 void MainWindow::remember_context() {
+  if(file_task_ || file_barrier_ready_)return;
   if (!service_.current() || restoring_context_) return;
   const auto group = project_preference_group(service_.current()->manifest().project_id);
   try {
-    UiPreferences values{{"workspace",std::string(workspace_name(workspace_shell_.current()))}};
-    if(!pending_views_.contains("writing"))values.emplace("document",writing_workspace_.current_document_id());
-    const auto data=serialize_view(capture_context());(void)parse_view_state(data);
-    values.emplace("context-v1",data);
+    const auto values=capture_context_preferences();
     if(!set_ui_preferences(group,values))throw std::runtime_error("Não foi possível confirmar as preferências da interface");
   }
   catch(const std::exception &error) { status_bar_.set_text(std::string("Contexto não salvo: ")+author::diagnostic(error.what())); }
@@ -659,128 +697,24 @@ void MainWindow::show_about() {
   dialog->present();
 }
 
-void MainWindow::create_project() {
-  if(!guard_comic_project_change())return;
-  if(modal_host_.has_dialog())return;
-  auto dialog = Gtk::FileChooserNative::create("Criar projeto INDE", *this,
-                                               Gtk::FileChooser::Action::SAVE,
-                                               "Criar", "Cancelar");
-  dialog->set_current_name("Novo projeto.inde");
-  dialog->signal_response().connect([this, dialog](int response) {
-    if (response != Gtk::ResponseType::ACCEPT)
-      return;
-    try {
-      if(!project_file_)writing_workspace_.flush_changes();
-      remember_context();
-      const auto file = dialog->get_file();
-      if (!file)
-        return;
-      auto path = std::filesystem::path(file->get_path());
-      auto name = path.stem().string();
-      create_legacy_project(path, name.empty() ? "Novo projeto" : name);
-    } catch (const std::exception &error) {
-      show_error("Não foi possível criar o projeto", error);
-    }
-  });
-  dialog->show();
-}
+void MainWindow::create_project() { choose_project_file(true); }
 
-void MainWindow::open_project() {
-  if(!guard_comic_project_change())return;
-  if(modal_host_.has_dialog())return;
-  auto dialog = Gtk::FileChooserNative::create(
-      "Abrir projeto INDE", *this, Gtk::FileChooser::Action::SELECT_FOLDER,
-      "Abrir", "Cancelar");
-  dialog->signal_response().connect([this, dialog](int response) {
-    if (response != Gtk::ResponseType::ACCEPT)
-      return;
-    try {
-      const auto folder = dialog->get_file();
-      if (folder)
-        open_project_at(folder->get_path());
-    } catch (const Glib::Error &error) {
-      const std::runtime_error wrapped(author::diagnostic(error.what()));
-      show_error("Não foi possível selecionar o projeto", wrapped);
-    }
-  });
-  dialog->show();
-}
+void MainWindow::open_project() { choose_project_file(false); }
 
 void MainWindow::open_project_at(const std::filesystem::path &path) {
-  std::error_code file_error;
-  if(std::filesystem::is_regular_file(path,file_error)) {
-    open_project_file_at(path,project_file::RecoveryChoice::Ask);return;
+  std::error_code error;
+  if(std::filesystem::is_directory(std::filesystem::symlink_status(path,error))) {
+    choose_import_destination(path);return;
   }
-  if(project_file_ && !file_barrier_ready_){start_file_confirmation([this,path]{open_project_at(path);});return;}
-  if(!guard_comic_project_change())return;
-  try {
-    if(!file_barrier_ready_)writing_workspace_.flush_changes();
-    remember_context();
-    review_workspace_.reset();
-    open_legacy_project(path);
-    comic_workspace_.reset();
-    planning_workspace_.reset();
-    writing_workspace_.reset();
-    update_project_view();
-  } catch (const std::exception &error) {
-    show_error("Não foi possível abrir o projeto", error);
-    refresh_recents();
-  }
+  open_project_file_at(path,project_file::RecoveryChoice::Ask);
 }
 
 void MainWindow::save_project() {
-  if(project_file_){start_file_confirmation();return;}
-  if(modal_host_.has_dialog())return;
-  try {
-    comic_workspace_.save_changes();
-    writing_workspace_.flush_changes();
-    remember_context();
-    service_.save();
-    if(project_file_){project_file_->save("Salvar no editor");preserve_file_work_=false;}
-    update_project_view();
-    if(project_file_)status_bar_.set_text("Arquivo único confirmado — estado "+std::to_string(project_file_->baseline().sequence));
-  } catch (const std::exception &error) {
-    show_error("Não foi possível salvar o projeto", error);
-  }
+  if(project_file_)start_file_confirmation();
 }
 
 void MainWindow::save_project_as() {
-  if(project_file_){copy_project_file();return;}
-  if(!guard_comic_project_change())return;
-  if(modal_host_.has_dialog())return;
-  const auto *current = service_.current();
-  if (!current)
-    return;
-  auto dialog = Gtk::FileChooserNative::create(
-      "Salvar uma cópia independente", *this, Gtk::FileChooser::Action::SAVE,
-      "Salvar", "Cancelar");
-  dialog->set_current_name(current->path().stem().string() + " — Cópia.inde");
-  dialog->signal_response().connect([this, dialog](int response) {
-    if (response != Gtk::ResponseType::ACCEPT)
-      return;
-    try {
-      writing_workspace_.flush_changes();
-      const auto file = dialog->get_file();
-      if (!file)
-        return;
-      remember_context();
-      review_workspace_.reset();
-      static_cast<void>(publication_service_.sites(true));
-      static_cast<void>(comic::Service(publication_service_).books(true));
-      const auto previous_publication_owner = service_.current()->manifest().project_id;
-      service_.save_as(file->get_path());
-      publication_service_.adopt_project_copy(previous_publication_owner);
-      comic::Service(publication_service_).adopt_project_copy(previous_publication_owner);
-      comic_workspace_.reset();
-      writing_workspace_.reset(); // The copied project has a new persistence context.
-      update_project_view();
-      status_bar_.set_text(
-          "Cópia independente criada; este é agora o projeto ativo");
-    } catch (const std::exception &error) {
-      show_error("Não foi possível salvar como", error);
-    }
-  });
-  dialog->show();
+  if(project_file_)copy_project_file();
 }
 
 void MainWindow::close_project() {
@@ -829,6 +763,8 @@ void MainWindow::close_project() {
 }
 
 bool MainWindow::on_close_request() {
+  if(navigation_token_){close_navigation();return true;}
+  if(stack_.get_visible_child_name()=="publication" && publication_page_ && !publication_page_->can_leave())return true;
   if(file_exit_ready_){file_exit_ready_=false;context_save_.disconnect();maximize_idle_.disconnect();return Gtk::ApplicationWindow::on_close_request();}
   if(file_task_){queue_file_confirmation_exit();return true;}
   if(preserve_file_work_ && project_file_){context_save_.disconnect();maximize_idle_.disconnect();return Gtk::ApplicationWindow::on_close_request();}

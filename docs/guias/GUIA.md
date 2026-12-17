@@ -1,5 +1,17 @@
 # INDE · Criação e publicação · 0.10
 
+**Fluxo atual do projeto na branch de arquivo único:** Novo/Ctrl+N cria um
+arquivo `.inde`; Abrir/Ctrl+O seleciona um arquivo; Salvar/Ctrl+S confirma o
+projeto nele; Salvar cópia oferece as cópias transportáveis do arquivo.
+O lançador principal inicia na tela inicial, sem abrir a antiga pasta de demo.
+Pastas antigas da base nativa schema 37 entram por **Importar projeto antigo em
+pasta… / Ctrl+Alt+I**, sempre para um arquivo novo, conservando a origem.
+**Áreas de recuperação… / Ctrl+Alt+R** consulta as áreas preservadas e permite
+importar uma área anterior para outro arquivo, sem apagá-la. O
+[roteiro D9](../roteiros/ARQUIVO-UNICO-P5-D9.md) delimita esse fluxo e a
+[validação](../validacao/VALIDACAO-P5-D9.md) registra sua prova. As seções
+históricas abaixo conservam os contextos das entregas anteriores.
+
 INT-01 integra a base autoral schema 37 do candidato P03c com Publicação, catálogo,
 importação e o espaço Comic do especial. O perfil de otimização OPT-CXX-01 da 0.9
 é aplicado à compilação ampliada. Compilação estrita, 47 testes CTest, 87 testes
@@ -55,7 +67,7 @@ A configuração e a geração de publicação existentes são aproveitadas. O e
 
 O [roteiro](../roteiros/ROTEIRO-COMIC.md) explica o uso. O [contrato COMIC-02](../arquitetura/CONTRATO-COMIC-02.md) define a arquitetura atual, o que foi integrado e os recursos restantes para equivalência integral com o estúdio 0.4. A [validação](../validacao/VALIDACAO-COMIC-02.md) registra os testes e limites.
 
-Modelo, persistência, edição e geração do HTML são C++20/GTK4. O leitor usa HTML/CSS/JavaScript. Materialização, ZIP e prévia reutilizam o mecanismo Python já existente. O banco autoral permanece schema 28, a publicação schema 3 e comics schema 1. O estúdio Python 0.4 não é executado pelo INDE.
+Modelo, persistência, edição, geração do HTML de quadrinhos, montagem do pacote e serviço de prévia usam C++20. A compactação usa o utilitário `zip`. A interface usa GTK4 e o leitor usa HTML/CSS/JavaScript. A publicação usa schema 3 e comics usa schema 1.
 
 ## Base de publicação preservada · PUB-03B / 0.6
 
@@ -110,6 +122,10 @@ bash Abrir-INDE-especial.sh
 O workspace já contém o binário Linux compilado. A primeira abertura cria somente a amostra sintética em `demo-nativa/`, com perfil isolado. Use **Publicação** no cabeçalho para criar Site e Edição. O [roteiro GTK](../roteiros/ROTEIRO-GTK.md) explica cadastro, seleção, geração, prévia, retirada e restauração. Para começar com um Projeto vazio, use `bash Abrir-INDE-especial.sh --vazio`.
 
 Em outra instalação compatível, `bash Preparar-INDE-especial.sh` verifica a fonte congelada e compila o aplicativo especial, a ponte e os testes. O script não instala dependências nem usa a rede. Python e bibliotecas nativas ainda precisam estar presentes. A aplicação web de leitura está incluída; não é necessário possuir outro checkout do Literature.
+
+A cartografia usa Zlib, GIO, CairoMM, GLibMM e PangoCairo. Em **Mapas → Composição cartográfica → Mapa real**, use **Localizar acervo real…** e escolha a pasta que contém os seis pacotes `tiny-world-*`. Use **Camadas** para compor a consulta e clique em um elemento ou rótulo para identificá-lo. Veja [os percursos da integração](../arquitetura/INTEGRACAO-LABORATORIOS.md).
+
+Com um Projeto aberto, **Ferramentas → Dinâmica de atributo → Cenário** permite guardar a simulação com nome, atributo, personagem e atividade. **Salvar cenário** registra a curva configurada no Projeto. Use **Salvar Projeto** para incorporar a alteração ao arquivo único `.inde`.
 
 Cada Edição aponta para uma Obra, uma estrutura e uma seleção explícita de Documentos e personagens. A aba Catálogo do Site escolhe uma Edição de cada Obra e sua ordem, para produzir uma biblioteca combinada. Revisões impedem gravar por cima de alterações externas. Retiradas são recuperáveis e não removem texto autoral. Preparações guardam as fontes usadas; a geração confere novamente origem e entrada ao terminar e antes de abrir a prévia. **Salvar cópia** redefine o destino da cópia para Local.
 
@@ -180,7 +196,7 @@ bash Preparar-ponte.sh
 
 O editor de documentos por objetos usa componentes C++/GTK4. A notação matemática é desenhada com Cairo/Pango e MicroTeX incluído localmente; exige Fontconfig (`libfontconfig-dev` para compilar), sem WebKit ou dependência de rede durante a edição.
 
-A compilação exige as dependências da base INDE: CMake 3.22+, Ninja, compilador C++20, pkg-config, GTKmm 4.8+, GLib, UUID, SQLite com Session/Preupdate, Pango/Cairo e ICU 74+. O script não instala dependências nem usa a rede. Ele extrai a fonte aceita se necessário, verifica seus hashes e compila apenas a ponte e bibliotecas necessárias.
+A compilação exige CMake 3.22+, Ninja, compilador C++20, pkg-config, GTKmm 4.8+, GLib, UUID, SQLite com Session/Preupdate, Pango/Cairo e ICU 74+. A ponte de publicação também exige libsoup 3 (`libsoup-3.0-dev` no Ubuntu). O script extrai a fonte aceita se necessário, verifica seus hashes e compila a ponte e as bibliotecas necessárias.
 
 Neste workspace a ponte já foi compilada em Release. Ainda não foram validados outro SO, outra máquina física, instalador com runtime embutido ou uma sessão GTK prolongada. A base atual é Linux x86_64.
 
@@ -200,3 +216,56 @@ A amostra Python mantém texto simples e intervalos Unicode não sobrepostos. Se
 Os contratos iniciais de configuração e a matriz estão em `CONTRATO-INTEGRACAO.md`. `VALIDACAO.md` separa prova automatizada, conferência visual e limites. `PROVENIENCIA.json` registra as 24 fontes/recursos selecionados do Literature. `BASE-INDE.json` e `verificar_base.py` identificam e conferem a fonte C++ aceita. Os ZIPs 0.1, 0.2 e 0.3 anteriores continuam preservados em `entregas/` como histórico.
 
 Esta é uma entrega de laboratório; revisão humana, revisão das licenças/componentes e distribuição pública do produto final permanecem separadas.
+
+
+## Conectar e enviar o Site ao GitHub pelo INDE
+
+Na Publicação, abra a aba **GitHub**, use **Conectar ao GitHub** e autorize o código no navegador. Use **Autorizar repositórios** para instalar a App somente nos destinos desejados. Carregue os repositórios, escolha repo e branch e use **Usar este destino no Site**. A opção de endereço padrão ajusta origem e caminho base para Pages; desmarque-a para conservar um domínio próprio já configurado.
+
+No **Catálogo do Site**, use **Preparar Site → Comparar com GitHub**. Confira destino, branch e todos os arquivos que serão criados, alterados ou removidos, inclusive o workflow quando proposto. **Enviar versão revisada** abre uma confirmação; **Cancelar** preserva o destino remoto. Depois de confirmar, **Consultar implantação** acompanha o workflow do commit enviado. Push concluído e implantação concluída são resultados distintos.
+
+O repositório precisa de um primeiro commit e Pages deve estar configurado para GitHub Actions. Regras da branch e políticas da conta são respeitadas. O Projeto guarda o destino, mas cada computador autoriza sua própria sessão; **Desconectar este computador** não apaga o vínculo do Site nem revoga a instalação da App.
+
+A demo `python3 scripts/demos/abrir-github-publicacao.py` abre um Projeto fictício com API GitHub local e Git real isolado, sem escrever em repositórios reais. Consulte o [cadastro da App](CADASTRO-GITHUB-APP-INDE.md), o [contrato](../arquitetura/PUBLICACAO-GITHUB-NATIVA.md) e a [validação](../validacao/VALIDACAO-GITHUB-NATIVO-2026-12-04.md). A App privada desta validação ainda não está disponível para instalação por outras contas.
+
+
+## Percursos com ordem de leitura e Projeção narrativa
+
+No **Planejamento visual**, selecione um trecho com interior e use **Ordem dos filhos…**. Escolha cada filho e sua posição, aplique à prévia e salve. **Cancelar** preserva a ordem anterior. O percurso do pai passa a mostrar um marco por filho direto nessa ordem; netos ficam no percurso de seus próprios pais. **Ordem de leitura…** organiza a composição aberta. Um interior compartilhado usa a mesma ordem em todos os pais que o reutilizam. A disposição dos blocos e a sucessão dos acontecimentos continuam independentes.
+
+Em **Planejar → Plano narrativo**, o botão **Projeção narrativa**, ao lado de **Planejamento visual**, abre o ambiente próprio. Escolha a composição, edite faixas/traçados/marcos/divisores no gráfico ou no inspetor e use **Salvar projeção**. Um traçado novo nasce com dois extremos. A ferramenta de inserção permite criar marcos no corpo do traçado ou divisores por clique. Também é possível arrastar alças de curvas e traçados inteiros, desfazer/refazer, importar/exportar `.sopa` e exportar SVG/PNG.
+
+**Traçado dos trechos** inicia explicitamente uma projeção vazia com um marco por trecho; não substitui desenhos existentes nem acompanha automaticamente alterações posteriores da ordem. Os vínculos dos marcos aos trechos são opcionais. **Ir ao trecho vinculado** retorna ao contexto correto. Salve ou descarte antes de trocar de composição/Obra ou fechar o Projeto. Para transportar em `.inde` único, salve a projeção e depois o Projeto.
+
+Demo fictícia: `python3 scripts/demos/abrir-planejamento-percursos.py`. Veja o [contrato](../arquitetura/PLANEJAMENTO-PERCURSOS-PROJECAO.md) e a [validação focal](../validacao/VALIDACAO-PLANEJAMENTO-VISUAL-2026-12-05.md).
+
+
+### Arrastar os marcos na face do trecho
+
+Selecione o trecho no Planejamento visual e arraste um de seus marcos, sem abrir o interior. **Reto:** movimento horizontal para ajustar o espaçamento. **Quebrado:** movimento horizontal/vertical com vértices angulosos. **Curvo:** movimento horizontal/vertical com linha suave. O marco ativo recebe um anel; o ponteiro indica o arrasto.
+
+Os marcos respeitam os vizinhos da ordem de leitura. Para trocar a ordem, use **Ordem dos filhos…**. **Escape** cancela o gesto; **Ctrl+Z** e **Ctrl+Shift+Z** desfazem/refazem a disposição. Arraste o cabeçalho do bloco para movê-lo e o canto inferior direito para mudar largura/altura. O desenho dos marcos acompanha o tamanho do pai.
+
+O overlay **Disposição…** ficou com legenda, cor e aparência. Os campos de posição horizontal/vertical, extensão horizontal, altura visual e perfil do traçado foram retirados. As coordenadas individuais ficam salvas no Projeto e acompanham o arquivo único `.inde`. Veja a [validação dos marcos na face](../validacao/VALIDACAO-MARCOS-NA-FACE-2026-12-05.md).
+
+### Publicar uma Obra em novel e comic
+
+Crie o comic vinculado à mesma Obra da novel e salve-o no Projeto. Em **Publicação → Catálogo do Site**, marque a Edição de novel e os comics desejados. **Salvar catálogo** confirma a seleção; **Descartar alterações** recupera a anterior. **Preparar Site** reúne as mídias em uma única biblioteca. Uma Obra pode oferecer somente novel, somente comic ou os dois leitores. Cadastrar uma versão não a inclui automaticamente na publicação.
+
+A página da Obra oferece o capítulo inicial da novel e as versões em comic. O comic tem modos de página, vertical, celular e quadro a quadro, transcrição e retorno à Obra; também oferece retorno à novel quando ela está publicada. As adaptações mantêm conteúdo e progresso independentes.
+
+No GitHub Pages, confira **Origem HTTPS**, **Repositório** e **Caminho base** na aba Site. Use **Ajustar caminho para GitHub Pages**: um domínio próprio usa a raiz, e o endereço padrão do GitHub usa o nome do repositório com as mesmas maiúsculas/minúsculas. Salve o Site e prepare novamente. Um caminho como `/biblioteca` só deve ser usado em servidores que realmente montem o pacote nessa pasta. A prévia local pode abrir com esse prefixo e não comprova sua existência no servidor público.
+
+Para atualizar o site na web, prepare o catálogo salvo, use **Comparar com GitHub**, confira as alterações e então **Enviar versão revisada**. Para retirar um comic, desmarque-o do catálogo, salve e revise a próxima publicação. Os arquivos da versão retirada aparecem como remoções na comparação. Demo fictícia: `python3 scripts/demos/abrir-site-misto.py`; acrescente `--site` para abrir a prévia diretamente no navegador. Veja o [relatório e os limites da conferência](../validacao/VALIDACAO-SITES-MISTOS-2026-12-05.md).
+
+### Mapas internos e leitura semântica
+
+As bases reais de fronteiras, biomas, profundidades, localidades, relevo e rios/lagos acompanham a instalação do INDE. Abra **Mapas → Mapa real** e escolha as camadas. A antiga seleção de uma pasta externa de acervo foi retirada. Se a instalação estiver incompleta, reinstale o pacote completo do INDE. Recortar e criar uma região do Projeto continua sendo uma decisão explícita; consultar o atlas não copia suas bases para o Projeto nem para o Site.
+
+Para publicar a semântica de uma novel, salve as marcações no editor e, em **Publicação → Edição e fontes**, selecione as entidades que poderão aparecer na leitura. Nome e descrição dos itens escolhidos serão públicos, inclusive lugares e outros tipos. Salve a Edição, prepare o catálogo e abra a prévia. O publicador traduz as anotações estruturadas para HTML; não exige usar o editor Python ou exportar HTML manualmente.
+
+No leitor, abra **Auxílios → Auxílios de leitura**. É possível identificar falantes/pensadores e detalhes de interlocução, mostrar a perspectiva do trecho, consultar entidades mencionadas, navegar para respostas/referências/retomadas e distinguir narração/descrição. Ative somente os auxílios desejados. As escolhas ficam no navegador. A ficha de entidade fecha com Escape e devolve o foco ao botão; os vínculos entre passagens levam ao destino marcado. O leitor para download também inclui esses recursos.
+
+Notas de revisão, sugestões, pistas autorais, antecipações e planejamento temporal permanecem privados. Uma marcação cuja entidade não foi selecionada ou cuja âncora esteja ambígua exige revisão antes de gerar. O leitor não inventa locutores ou escolhe uma perspectiva quando há declarações locais sobrepostas.
+
+Demo fictícia: `python3 scripts/demos/abrir-leitura-semantica.py --site`. Sem `--site`, abre o Projeto no INDE. Veja o [contrato e as diferenças em relação ao editor Python](../arquitetura/CARTOGRAFIA-INTERNA-E-LEITURA-SEMANTICA.md).

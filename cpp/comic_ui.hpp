@@ -12,6 +12,9 @@ public:
   void refresh();
   bool can_leave();
   bool can_switch();
+  bool ready_for_project_save() const {
+    return !job_ && !file_ && !composing_ && !project_save_receipt_;
+  }
   bool composing_input() const { return composing_; }
   void toggle_inspector();
   std::vector<Gtk::Widget *> keyboard_regions();
@@ -19,6 +22,8 @@ public:
   void activate();
   void reset();
   void save_changes();
+  std::function<void()> prepare_project_save();
+  void finish_project_save();
   void undo();
   void redo();
   ViewState capture_view() const;
@@ -54,6 +59,8 @@ private:
   std::map<std::string, std::string> asset_data_;
   std::chrono::steady_clock::time_point last_edit_{};
   bool restoring_{}, composing_{};
+  struct ProjectSaveReceipt { std::optional<comic::Book> saved; };
+  std::shared_ptr<ProjectSaveReceipt> project_save_receipt_;
   sigc::connection ime_end_;
   double zoom_factor_{};
   bool binding_{}, dirty_{}, dragging_{}, resizing_{};

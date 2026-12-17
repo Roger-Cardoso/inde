@@ -11,7 +11,4 @@ fi
 if [ "$#" -gt 0 ]; then
   exec python3 "$PASTA_ESPECIAL/ambiente.py" --perfil "$PASTA_ESPECIAL/perfil-especial" --recursos "$PASTA_ESPECIAL" "$PASTA_ESPECIAL/build-nativo/inde-especial" "$@"
 fi
-if [ ! -d "$PASTA_ESPECIAL/demo-nativa/Publicacao.inde" ]; then
-  "$PASTA_ESPECIAL/build-nativo/inde_web_bridge" --demo "$PASTA_ESPECIAL/demo-nativa"
-fi
-exec python3 "$PASTA_ESPECIAL/ambiente.py" --perfil "$PASTA_ESPECIAL/perfil-especial" --recursos "$PASTA_ESPECIAL" "$PASTA_ESPECIAL/build-nativo/inde-especial" "$PASTA_ESPECIAL/demo-nativa/Publicacao.inde"
+exec python3 "$PASTA_ESPECIAL/ambiente.py" --perfil "$PASTA_ESPECIAL/perfil-especial" --recursos "$PASTA_ESPECIAL" "$PASTA_ESPECIAL/build-nativo/inde-especial"

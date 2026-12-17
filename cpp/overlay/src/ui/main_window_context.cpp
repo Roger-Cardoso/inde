@@ -20,7 +20,10 @@ ViewState MainWindow::capture_context() {
   const auto review=pending_views_.contains("review") ? pending_views_.at("review"):review_workspace_.capture_view();
   return ViewState::Object{{"version",1},{"project",service_.current()->manifest().project_id},
     {"workspace",std::string(workspace_name(workspace_shell_.current()))},{"focus",focused_},
-    {"writing",writing},{"planning",planning},{"editorial",editorial},{"review",review},{"comic",pending_views_.contains("comic")?pending_views_.at("comic"):comic_workspace_.capture_view()}};
+    {"writing",writing},{"planning",planning},{"editorial",editorial},{"review",review},{"comic",pending_views_.contains("comic")?pending_views_.at("comic"):comic_workspace_.capture_view()},
+    {"catalog",pending_views_.contains("catalog")?pending_views_.at("catalog"):catalog_workspace_.capture_view()},
+    {"graphs",pending_views_.contains("graphs")?pending_views_.at("graphs"):graphs_workspace_.capture_view()},
+    {"cartography",pending_views_.contains("cartography")?pending_views_.at("cartography"):cartography_workspace_.capture_view()}};
 }
 void MainWindow::update_builder_return() {
   bool visible=false;
@@ -29,7 +32,7 @@ void MainWindow::update_builder_return() {
     visible=source!=workspace_name(workspace_shell_.current());
     builder_return_.set_label(source=="writing"?"Voltar à escrita":"Voltar ao planejamento");
   }
-  builder_return_.set_visible(visible);
+  (void)visible;builder_return_.set_visible(false);
 }
 void MainWindow::restore_pending_view(WorkspaceId target) {
   const auto key=std::string(workspace_name(target));const auto it=pending_views_.find(key);
@@ -41,6 +44,9 @@ void MainWindow::restore_pending_view(WorkspaceId target) {
     else if(target==WorkspaceId::Editorial)editorial_workspace_.restore_view(value);
     else if(target==WorkspaceId::Review)review_workspace_.restore_view(value);
     else if(target==WorkspaceId::Comic)comic_workspace_.restore_view(value);
+    else if(target==WorkspaceId::Catalog)catalog_workspace_.restore_view(value);
+    else if(target==WorkspaceId::Graphs)graphs_workspace_.restore_view(value);
+    else if(target==WorkspaceId::Cartography)cartography_workspace_.restore_view(value);
   } catch(const std::exception &error) {
     context_warning_=std::string("Uma localização salva não pôde ser restaurada: ")+author::diagnostic(error.what());
     status_bar_.set_text(context_warning_);
@@ -64,6 +70,7 @@ void MainWindow::restore_context(const ViewState &v) {
   if(review!=v.as_object().end())pending_views_.emplace("review",review->second);
   const auto comic=v.as_object().find("comic");
   if(comic!=v.as_object().end())pending_views_.emplace("comic",comic->second);
+  for(const auto *key:{"catalog","graphs","cartography"})if(v.as_object().contains(key))pending_views_[key]=v.at(key);
   restoring_context_=true;
   try {
     show_workspace(target);
@@ -80,7 +87,7 @@ void MainWindow::manage_workspaces() {
     const auto entries=saved_workspaces(project);
     const auto snapshot=serialize_view(capture_context());
     auto *dialog=new OverlayDialog("Espaços de trabalho",*this,true);
-    dialog->set_secondary_text("Guarde tarefa, modo Foco e contexto de Escrita, Comic, Planejar, Manuscrito e Revisar. Não copia textos nem altera a Obra. Mapas e gráficos guardam somente a tarefa, não seus filtros internos.");
+    dialog->set_secondary_text("Guarde tarefa, modo Foco e contexto de Escrita, Comic, Planejar, Manuscrito e Revisar. Não copia textos nem altera a Obra. Mapas, Cronologia e Obras também conservam seu contexto de visualização.");
     dialog->add_button("Fechar",Gtk::ResponseType::CLOSE);
     auto *body=Gtk::make_managed<Gtk::Box>(Gtk::Orientation::VERTICAL,10);body->set_margin(12);
     auto *row=Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL,8);

@@ -41,6 +41,7 @@ struct Position {
   bool snap_x, snap_y;
 };
 Position snap(const Element &, double x, double y, bool enabled = true);
+Book public_book(const Book &);
 Book example(const std::string &work);
 // Produces only public HTML/resources. Authoring data is not a public format.
 V public_snapshot(const Book &, const publication::V &site,

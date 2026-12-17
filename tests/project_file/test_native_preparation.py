@@ -2,6 +2,7 @@
 Worker gates are enabled only by the explicit observer host, never normal INDE.
 """
 import json
+from graphical_checkpoints import checkpoint
 import os
 from pathlib import Path
 import signal
@@ -88,6 +89,11 @@ def object_revision():
 def resumed_text():
     wait(lambda s:any(c.get('hittable') and c.get('sensitive') and c['name'].startswith('writing-paragraph-') for c in s.get('controls',[])),'Escrita reativada')
 
+def recovery_revisions(path):
+    with sqlite3.connect(f'file:{path}?mode=ro', uri=True) as db:
+        return {session: (revision, durable, status) for session, revision, durable, status
+                in db.execute("SELECT session_id,revision,durable_revision,status FROM recovery_records")}
+
 try:
     with (root/'wm.log').open('w') as out:manager=subprocess.Popen(['xfwm4','--compositor=off'],env=env,stdout=out,stderr=out)
     time.sleep(.8);assert manager.poll() is None
@@ -97,6 +103,12 @@ try:
     assert not any(c.get('sensitive') for c in observed()['controls'] if c['name'].startswith('writing-paragraph-'))
     click(label='Cancelar salvamento');settled();hold.unlink(missing_ok=True)
     assert saved()==(seq,initial) and observed()['content']==expected
+    checkpoint('P01')
+    resumed_text()
+    gate('metadata');heartbeat()
+    click(label='Cancelar salvamento');settled();hold.unlink(missing_ok=True)
+    assert saved()==(seq,initial) and observed()['content']==expected
+    checkpoint('P02')
     resumed_text()
     meta=next((root/'state').rglob('session.json'));v=json.loads(meta.read_text())
     native_db=meta.parent/v['working']/'data/project.sqlite3'
@@ -110,6 +122,7 @@ try:
         heartbeat();assert observed()['file_task']['phase']=='preparing'
         lock.execute('ROLLBACK')
     wait(lambda s:saved()[1]==locked_text,'Escritor terminou após liberar a reserva');settled()
+    checkpoint('P03')
     seq,initial=saved()
     resumed_text();append(' Continua depois de cancelar.')
     expected=observed()['content'];gate('objects');heartbeat()
@@ -117,11 +130,34 @@ try:
     click(label='Continuar no editor');wait(lambda s:not s['file_task']['exit_requested'],'Retirar saída na preparação dos objetos')
     click(label='Cancelar salvamento');settled();hold.unlink(missing_ok=True)
     assert saved()==(seq,initial) and observed()['content']==expected
+    checkpoint('P04')
     resumed_text();input_('key','ctrl+s');wait(lambda s:saved()[1]==expected,'Texto mais recente confirmado');settled()
     assert saved()[0]==seq+1
-    revision=object_revision();input_('key','ctrl+s');settled();assert object_revision()==revision
+    checkpoint('P05')
+    revision=object_revision();gate('objects');hold.unlink();settled();assert object_revision()==revision
+    checkpoint('P06')
     meta=next((root/'state').rglob('session.json'));v=json.loads(meta.read_text())
     recovery=next((meta.parent/v['working']/'recovery/editor-v1').glob('*.sqlite3'))
+    # A single keystroke followed by Undo stays inside the native autosave
+    # window. Waiting for the gate proves the saved baseline needed no new
+    # main-document write but the journal still had a revision to acknowledge.
+    before_undo=saved()
+    s=wait(lambda s:any(c.get('hittable') and c.get('sensitive') and c['name'].startswith('writing-paragraph-') for c in s['controls']),'Parágrafo para desfazer')
+    c=[c for c in s['controls'] if c.get('hittable') and c.get('sensitive') and c['name'].startswith('writing-paragraph-')][-1]
+    click(name=c['name']);input_('key','ctrl+End','x','ctrl+z')
+    wait(lambda s:s.get('content')==before_undo[1],'Desfazer retornou ao Documento salvo')
+    gate('recovery');heartbeat()
+    before_receipt=recovery_revisions(recovery)
+    click(label='Cancelar salvamento');settled();hold.unlink()
+    assert saved()==before_undo and observed()['content']==before_undo[1]
+    assert recovery_revisions(recovery)==before_receipt
+    checkpoint('P07')
+    gate('recovery');heartbeat();hold.unlink();settled()
+    assert saved()[1]==before_undo[1]
+    after_receipt=recovery_revisions(recovery)
+    assert any(revision == durable and status == 'clean' and durable > before_receipt[session][1]
+               for session, (revision, durable, status) in after_receipt.items() if session in before_receipt)
+    checkpoint('P08')
     with sqlite3.connect(recovery) as db:original_records=db.execute('SELECT * FROM recovery_records ORDER BY session_id').fetchall()
     interrupted_writer="""import sqlite3,sys,os
 c=sqlite3.connect(sys.argv[1]);c.execute('BEGIN IMMEDIATE');c.execute("UPDATE recovery_records SET title=title||' interrupted'");os._exit(0)
@@ -131,12 +167,14 @@ c=sqlite3.connect(sys.argv[1]);c.execute('BEGIN IMMEDIATE');c.execute("UPDATE re
     gate('objects');heartbeat();hold.unlink();settled()
     assert not journal.exists()
     with sqlite3.connect(recovery) as db:assert db.execute('SELECT * FROM recovery_records ORDER BY session_id').fetchall()==original_records
+    checkpoint('P09')
     append(' Interrompido antes de confirmar os objetos.');interrupted=observed()['content'];before_crash=saved()
     gate('objects');heartbeat();os.killpg(app.pid,signal.SIGKILL);app.wait(timeout=10);log.close();hold.unlink()
     assert saved()==before_crash
     start('recover-native-preparation');click(label='Retomar o trabalho preservado');document()
     assert observed()['content']==interrupted
     input_('key','ctrl+s');wait(lambda s:saved()[1]==interrupted,'Recuperar a fronteira texto/objetos');settled()
+    checkpoint('P10')
     append(' Rascunho na falha da preparacao.');failed_text=observed()['content'];before_failure=saved()
     meta=next((root/'state').rglob('session.json'));v=json.loads(meta.read_text())
     data_folder=meta.parent/v['working']/'data'
@@ -147,6 +185,7 @@ c=sqlite3.connect(sys.argv[1]);c.execute('BEGIN IMMEDIATE');c.execute("UPDATE re
         assert not any(c.get('mapped') and c.get('label')=='Encerrar preservando o trabalho' for c in observed()['controls'])
     finally:os.chmod(data_folder,0o700)
     input_('key','ctrl+s');wait(lambda s:saved()[1]==failed_text,'Repetir após falha na preparação');settled()
+    checkpoint('P11')
     append(' Fechar depois dos objetos.');closing=observed()['content'];gate('objects');heartbeat()
     input_('key','alt+F4');wait(lambda s:s['file_task']['exit_requested'],'Fechar aguarda os objetos')
     hold.unlink();assert app.wait(timeout=40)==0;log.close();assert saved()[1]==closing
@@ -154,7 +193,7 @@ c=sqlite3.connect(sys.argv[1]);c.execute('BEGIN IMMEDIATE');c.execute("UPDATE re
     # A normal close from the compound sheet goes through preparation too.
     quit_normal()
     for p in root.glob('*.log'):assert not any(x in p.read_text() for x in ['Gtk-CRITICAL','Gdk-CRITICAL','GLib-GObject-CRITICAL']),p
-    checks=['failed_native_preparation_keeps_editor_open','retry_after_native_preparation_failure','interrupted_cold_journal_recovered','recovery_records_unchanged','crash_between_native_writers_preserves_file','crash_between_native_writers_recovers_text','recovered_native_preparation_confirms','native_sqlite_wait_responsive','native_sqlite_wait_completed','responsive_before_file_capture','editing_paused_during_preparation','preparation_cancel_preserves_file','preparation_cancel_preserves_text','objects_worker_responsive','objects_cancel_preserves_file','retry_captures_latest_text','object_noop_preserves_revision','quit_queued_during_objects','quit_withdrawn_during_objects','window_close_waits_for_objects','clean_native_reopen','normal_quit','no_gtk_criticals']
+    checks=['metadata_worker_responsive','metadata_cancel_preserves_file','metadata_cancel_preserves_text','failed_native_preparation_keeps_editor_open','retry_after_native_preparation_failure','interrupted_cold_journal_recovered','recovery_records_unchanged','crash_between_native_writers_preserves_file','crash_between_native_writers_recovers_text','recovered_native_preparation_confirms','native_sqlite_wait_responsive','native_sqlite_wait_completed','responsive_before_file_capture','editing_paused_during_preparation','preparation_cancel_preserves_file','preparation_cancel_preserves_text','objects_worker_responsive','objects_cancel_preserves_file','retry_captures_latest_text','object_noop_preserves_revision','quit_queued_during_objects','quit_withdrawn_during_objects','window_close_waits_for_objects','clean_native_reopen','normal_quit','no_gtk_criticals']
     (root/'resultado.json').write_text(json.dumps(dict.fromkeys(checks,True),indent=2)+'\n')
     print('P5-D3 GTK: cooperative native preparation, object worker, cancel, retry, queued quit and clean reopen OK')
 finally:

@@ -80,7 +80,8 @@ int main(int argc,char **argv){try{
     request("create_equation",O{{"before",""},{"source","x^2"},{"mode","block"},{"label","Privada"}});
     rejects([&]{service.prepare(e.id,s.revision,e.revision);},"Publicação omitiu equação ainda não salva");
     request("save");
-    rejects([&]{service.prepare(e.id,s.revision,e.revision);},"Publicação omitiu equação salva");
+    const auto composite_prepared=service.prepare(e.id,s.revision,e.revision);
+    check(composite_prepared.payload.find("inde.web.objects")!=std::string::npos,"Publicação não capturou equação salva");
     request("undo");request("save");
     static_cast<void>(service.prepare(e.id,s.revision,e.revision));
   }

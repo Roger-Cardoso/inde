@@ -13,6 +13,9 @@
 #include "inde/ui/view_state.hpp"
 
 #include <gtkmm.h>
+#include "text_prediction.hpp"
+#include "text_popup_actions.hpp"
+#include "inde/project/narrative_sections.hpp"
 #include "inde/ui/context_menu.hpp"
 #include <optional>
 #include <future>
@@ -21,16 +24,19 @@
 #include <utility>
 #include <vector>
 
+namespace inde::project_file { class OperationControl; struct RecoveryReceipt; }
 namespace inde::ui {
 class KeyboardCommands;
 class ObjectDocumentEditor;
 
 // Editor consolidation: one stable layout shared by every production UI unit.
+class TextPredictionPopup;
 class WritingWorkspace final : public Gtk::Box {
 public:
   explicit WritingWorkspace(application::ProjectService &service);
   ~WritingWorkspace() override;
 
+  void set_prediction_dictionary_provider(std::function<prediction::DictionarySnapshot()> provider) {prediction_dictionary_provider_=std::move(provider); }
   void install_actions(Gtk::ApplicationWindow &window);
   void install_keyboard(KeyboardCommands &);
   std::vector<Gtk::Widget *> keyboard_regions();
@@ -40,6 +46,7 @@ public:
   void reset();
   void flush_changes();
   bool poll_project_flush();
+  std::function<void(project_file::OperationControl &)> prepare_project_recovery();
   std::function<void()> prepare_project_objects();
   void finish_project_flush();
   void show_document_objects();
@@ -78,6 +85,8 @@ public:
   sigc::signal<void(const project::RemovalUse &,const ViewState &)> &signal_narrative_source_requested() {return signal_narrative_source_requested_;}
 
 private:
+  friend class MainWindow;
+  bool focused_page_{true},context_instruments_{};
   struct InteractionContext {
     application::DocumentEditState state;
     application::TextRange range;
@@ -107,6 +116,44 @@ private:
   };
 
   void build_ui();
+  void build_narrative_sections();
+  void refresh_narrative_sections();
+  void preview_narrative_structure(const std::string &id, bool merge);
+  void edit_narrative_section(bool passage = false, const std::string &id = {});
+  void show_narrative_sections();
+  void leave_narrative_section(const std::string &id = {});
+  void start_narrative_section(bool nested = false);
+  Gtk::Box narrative_bar_{Gtk::Orientation::HORIZONTAL, 6};
+  Gtk::Label narrative_context_;
+  Glib::RefPtr<Gtk::TextTag> narrative_highlight_;
+  bool narrative_highlight_visible_{true};
+  std::optional<project::NarrativeIndex> narrative_index_;
+  std::string narrative_document_;
+  std::uint64_t narrative_revision_{}, narrative_epoch_{};
+  sigc::connection narrative_idle_;
+  void build_editor_chrome();
+  void refresh_editor_chrome();
+  void settle_common_sheet_focus(const application::TextSelection &);
+  Gtk::Box editor_ribbon_{Gtk::Orientation::HORIZONTAL,8};
+  Gtk::Box editor_native_commands_{Gtk::Orientation::HORIZONTAL,8};
+  Gtk::Box editor_format_commands_{Gtk::Orientation::HORIZONTAL,8};
+  Gtk::Box editor_context_commands_{Gtk::Orientation::VERTICAL,2};
+  Gtk::Box editor_viewbar_{Gtk::Orientation::HORIZONTAL,6};
+  Gtk::Box editor_file_commands_{Gtk::Orientation::VERTICAL,4};
+  Gtk::ScrolledWindow editor_ribbon_scroll_;
+  Gtk::Revealer editor_ribbon_reveal_;
+  Gtk::MenuButton editor_file_menu_, editor_insert_menu_;
+  Gtk::Popover editor_insert_popover_;
+  Gtk::Button editor_navigation_button_{"Navegação"};
+  Gtk::Button editor_properties_button_{"Propriedades"};
+  Gtk::Button editor_ribbon_button_{"⌃"};
+  Gtk::ToggleButton editor_clean_reading_{"Leitura limpa"};
+  Gtk::Grid editor_context_grid_;
+  std::vector<Gtk::Widget *> editor_classic_buttons_;
+  Gtk::Label editor_context_caption_;
+  Gtk::ScrolledWindow *editor_tabs_scroll_{};
+  bool editor_chrome_ready_{},editor_ribbon_compact_{},editor_navigation_visible_{true};
+  sigc::connection editor_theme_changed_;
   void build_object_specializations();
   void show_object_specialization(const std::string &);
   void flush_document_objects();
@@ -143,6 +190,8 @@ private:
   void schedule_inline_suggestions();
   void refresh_inline_suggestions();
   void close_inline_suggestions();
+  std::optional<TextPopupActions> inline_popup_actions(const std::string &,std::size_t);
+  std::weak_ptr<TextPredictionPopup> active_writing_popup_;
   void refresh_library();
   void refresh_library_filter_options();
   void toggle_library_filters();
@@ -268,6 +317,14 @@ private:
   std::string semantic_time_label(const project::SemanticTemporalBinding &) const;
   void show_semantic_uses(persistence::SemanticUseQuery query={});
   void render_semantic_uses(Gtk::Box &, persistence::SemanticUseQuery);
+  struct LinkedEntity {std::string id,label,detail;};
+  std::vector<LinkedEntity> linked_entities_at(std::size_t);
+  void open_linked_entities(std::size_t);
+  void refresh_entity_links();
+  Glib::RefPtr<Gtk::TextTag> entity_link_tag_;
+  std::string semantic_hint_at(std::size_t);
+  std::string semantic_entity_name(const project::TextAnnotation &,const std::string &,const std::string &) const;
+  void install_semantic_hover(Gtk::TextView &,std::function<std::size_t()>);
   bool semantic_tooltip(int, int, bool, const Glib::RefPtr<Gtk::Tooltip> &);
   void edit_semantic_relations(const std::string&source, std::size_t offset=0);
   void pick_semantic_relation(const std::string &source, bool project_scope=false,
@@ -403,6 +460,12 @@ private:
   struct ValueTag {project::DocumentTextStyle style; std::string value; Glib::RefPtr<Gtk::TextTag> tag;};
   std::vector<ValueTag> value_tags_;
   Glib::RefPtr<Gtk::TextTag> value_tag(project::DocumentTextStyle,const std::string &);
+  std::shared_ptr<prediction::Engine> prediction_engine_{prediction::system_engine()};
+  std::shared_ptr<prediction::VocabularySource> prediction_vocabulary_source_{std::make_shared<prediction::VocabularySource>()};
+  std::function<prediction::DictionarySnapshot()> prediction_dictionary_provider_;
+  prediction::VocabularyRequest prediction_vocabulary_request();
+  std::string prediction_vocabulary_token();
+  Gtk::Button prediction_settings_button_{"Previsões…"};
   Gtk::Popover inline_popover_;
   Gtk::Popover *editor_context_popover_{};
   Gtk::Box inline_suggestions_{Gtk::Orientation::VERTICAL, 2};
@@ -521,6 +584,7 @@ private:
   application::DocumentEditSession edit_session_;
   application::DocumentSaveCoordinator save_worker_;
   unsigned file_flush_stage_{};
+  std::shared_ptr<project_file::RecoveryReceipt> file_recovery_receipt_;
   application::DocumentRecoveryCoordinator recovery_worker_;
   std::string recovery_session_, recovery_error_;
   std::uint64_t saved_revision_{}, checkpoint_submitted_{}, checkpoint_confirmed_{};

@@ -1,0 +1,8 @@
+{
+  "name": "inde-comments",
+  "private": true,
+  "type": "module",
+  "scripts": {"test": "node --test tests/worker.test.mjs"},
+  "devDependencies": {"wrangler": "4.156.0"},
+  "engines": {"node": ">=22.13"}
+}

@@ -234,11 +234,15 @@
     "include/inde/application/project_service.hpp": [
       [
         "  void save();",
-        "  void save();\n  void set_recent_location(std::optional<std::filesystem::path> path) { recent_location_ = std::move(path); }"
+        "  void save();\n  void set_recent_location(std::optional<std::filesystem::path> path) { recent_location_ = std::move(path); }\n  PreparedProjectSave prepare_save() const;\n  void finish_save(const ProjectSaveReceipt &);\n  static PreparedProjectOpen prepare_open(const std::filesystem::path &, std::optional<std::filesystem::path> recent_location = std::nullopt);\n  const project::Project &adopt_open(PreparedProjectOpen &&);"
       ],
       [
         "  persistence::RecentProjectsStore recents_;",
         "  persistence::RecentProjectsStore recents_;\n  std::optional<std::filesystem::path> recent_location_;"
+      ],
+      [
+        "namespace inde::application {",
+        "namespace inde::application {\nstruct PreparedProjectSave;\nstruct ProjectSaveReceipt;\nclass PreparedProjectOpen;"
       ]
     ],
     "src/application/project_service.cpp": [
@@ -260,8 +264,40 @@
     ],
     "src/persistence/json.cpp": [
       [
+        "#include <iomanip>",
+        "#include <iomanip>\n#include <locale>"
+      ],
+      [
+        "std::ostringstream out;write(value,out,pretty,0);",
+        "std::ostringstream out;out.imbue(std::locale::classic());write(value,out,pretty,0);"
+      ],
+      [
         "const double value=std::stod(std::string(token));if(!std::isfinite(value))fail(\"Número JSON fora do limite\");return value;",
         "double value{};const auto converted=std::from_chars(token.data(),token.data()+token.size(),value,std::chars_format::general);if(converted.ec!=std::errc{} || converted.ptr!=token.data()+token.size() || !std::isfinite(value))fail(\"Número JSON fora do limite\");return value;"
+      ]
+    ],
+    "src/ui/ui_preferences.cpp": [
+      [
+        "#include <glib.h>",
+        "#include <glib.h>\n#include <atomic>"
+      ],
+      [
+        "static bool warned{};",
+        "static std::atomic_bool warned{};"
+      ],
+      [
+        "if(!warned)g_warning",
+        "if(!warned.exchange(true))g_warning"
+      ]
+    ],
+    "src/ui/workspace_continuity.cpp": [
+      [
+        "void WritingWorkspace::remember_document_position() {\n  position_save_.disconnect();",
+        "void WritingWorkspace::remember_document_position() {\n  position_save_.disconnect();\n  if(g_object_get_data(G_OBJECT(gobj()),\"inde-project-file-preparing\"))return;"
+      ],
+      [
+        "current_document_ ? editor_scroll_.get_vadjustment()->get_value():captured_scroll(library_scroll_)",
+        "current_document_ ? captured_scroll(editor_scroll_):captured_scroll(library_scroll_)"
       ]
     ]
   },

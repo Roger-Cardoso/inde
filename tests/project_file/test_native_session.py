@@ -2,6 +2,7 @@
 Use in a fresh Xvfb/D-Bus session. Every project is made by the native fixture.
 """
 import json
+from graphical_checkpoints import checkpoint
 import os
 from pathlib import Path
 import signal
@@ -133,12 +134,15 @@ try:
     if manager.poll() is not None:raise RuntimeError('Gerenciador privado não iniciou')
     initial_seq,initial=saved_text()
     start('save');document();append(' Mudanca confirmada.')
+    checkpoint('S01')
     # Native text autosave may persist the workspace; the .inde changes only at
     # the project confirmation barrier, never on each keystroke.
     time.sleep(.8)
     assert saved_text()==(initial_seq,initial)
+    checkpoint('S02')
     input_('key','ctrl+s')
     wait(lambda s:saved_text()[1].endswith(' Mudanca confirmada.'),'Salvar atingiu o arquivo único')
+    checkpoint('S03')
     confirmation_tick=observed().get('observer_tick',0)
     wait(lambda s:s.get('observer_tick',0)>confirmation_tick and not s.get('file_task',{}).get('active'),'Confirmação concluída')
     with sqlite3.connect(f'file:{packet}?mode=ro',uri=True) as db:saved_seq=db.execute('SELECT seq FROM head').fetchone()[0]
@@ -147,20 +151,25 @@ try:
     assert saved_text(full_copy)[1]==saved_text()[1]
     with sqlite3.connect(f'file:{full_copy}?mode=ro',uri=True) as copied, sqlite3.connect(f'file:{packet}?mode=ro',uri=True) as original:
         assert copied.execute('SELECT count(*) FROM states').fetchone()==original.execute('SELECT count(*) FROM states').fetchone()
+    checkpoint('S04')
     # Real history control, selecting the first nonempty state by keyboard.
     input_('key','ctrl+alt+h')
-    click(name='project-file-state');input_('key','Home','Return')
+    click(name='project-file-state');input_('key','--delay','150','Home','Return')
+    wait(lambda s:any(c.get('name')=='project-file-state' and c.get('value')=='1' for c in s['controls']),'Estado original selecionado')
     click(label='Retomar este estado')
     wait(lambda s:saved_text()[1]==initial,'Estado anterior confirmado')
+    checkpoint('S05')
     quit_normal()
     with sqlite3.connect(f'file:{packet}?mode=ro',uri=True) as db:
         assert db.execute('SELECT count(*) FROM states WHERE seq=?',(saved_seq,)).fetchone()[0]==1
+    checkpoint('S06')
     # Reopening the same .inde must show its contents and its real path in recents.
     recent=(root/'profile/config/inde/recent-projects')
     # The profile layout is selected by ambiente; locate its convenience list.
     found=list((root/'profile').rglob('recent-projects'))
     assert found and str(packet) in found[0].read_text()
     assert 'work-' not in found[0].read_text()
+    checkpoint('S07')
     start('crash');document();append(' Recuperar esta escrita.')
     wait(lambda s:not s.get('busy'),'Gravação nativa do rascunho')
     wait(lambda s:working_text()==s.get('content'),'Rascunho confirmado na área nativa antes da interrupção')
@@ -169,8 +178,10 @@ try:
     start('recover')
     click(label='Retomar o trabalho preservado');document()
     wait(lambda s:s.get('content','').endswith(' Recuperar esta escrita.'),'Trabalho recuperado')
+    checkpoint('S08')
     input_('key','ctrl+s')
     wait(lambda s:saved_text()[1].endswith(' Recuperar esta escrita.'),'Recuperação salva no arquivo')
+    checkpoint('S09')
     confirmation_tick=observed().get('observer_tick',0)
     wait(lambda s:s.get('observer_tick',0)>confirmation_tick and not s.get('file_task',{}).get('active'),'Confirmação concluída')
     # Finalization failure must offer a normal exit retaining a durable workspace.
@@ -188,10 +199,12 @@ try:
     input_('key','ctrl+alt+s');click(label='Continuar em cópia do estado atual');choose_destination(fresh)
     wait(lambda s:any(c['name']=='native-project-file' and c.get('mapped') and c['label']==fresh.name for c in s.get('controls',[])) and bool(s.get('objects')) and s.get('content','').endswith(' Saida com recuperacao.'),'Cópia atual ativa')
     assert saved_text(old_packet)[1]==old_saved
+    checkpoint('S10')
     packet=fresh
     quit_normal()
     assert saved_text()[1].endswith(' Saida com recuperacao.')
     start('new-native-file')
+    document()  # Opening the former file must finish before requesting New.
     new_file=root/'Novo.inde'
     input_('key','ctrl+alt+n');choose_destination(new_file,'Criar arquivo único INDE')
     wait(lambda s:any(c['name']=='native-project-file' and c.get('mapped') and c['label']==new_file.name for c in s.get('controls',[])),'Novo arquivo ativo')
@@ -204,6 +217,7 @@ try:
     append('Primeira escrita em arquivo.')
     input_('key','ctrl+s')
     wait(lambda s:saved_text(title='Documento no arquivo unico')[1]=='Primeira escrita em arquivo.','Novo arquivo salvo')
+    checkpoint('S11')
     confirmation_tick=observed().get('observer_tick',0)
     wait(lambda s:s.get('observer_tick',0)>confirmation_tick and not s.get('file_task',{}).get('active'),'Confirmação concluída')
     input_('key','ctrl+alt+o');choose_destination(new_file,'Abrir arquivo único INDE')
@@ -220,6 +234,7 @@ try:
             row=db.execute("SELECT content FROM documents WHERE title='Documento no arquivo unico'").fetchone()
             if row and row[0].endswith(' Rascunho reservado.'):reserved=True
     assert reserved, 'Abrir o salvo apagou a cópia com trabalho pendente'
+    checkpoint('S12')
     quit_normal()
     for p in root.glob('*.log'):
         assert not any(x in p.read_text() for x in ['Gtk-CRITICAL','Gdk-CRITICAL','GLib-GObject-CRITICAL']),p

@@ -1,0 +1,35 @@
+{
+  "version": "0.3.0-alpha.1",
+  "channel": "alpha",
+  "revision": "IR-01 r4",
+  "human_approval": {
+    "date_bahia": "2026-12-17",
+    "scope": "Publicar como versão inicial da nova leva; ajustes posteriores previstos."
+  },
+  "build_base": "e357e113ea3a7bd7c194a7d7eede4cafd4f84fb8",
+  "schema": 37,
+  "asset": {
+    "name": "INDE-0.3.0-alpha.1-linux-x86_64.tar.gz",
+    "sha256": "d3d5e306481527422605ff004ec2b90d10733bea11cb61745874adf59c8f3879",
+    "executable_sha256": "02365459750004712990264844bb2faf19fb3413f2b681ace9d5128eeff6fd97",
+    "verified_files": 8301
+  },
+  "tests": {
+    "page_structure_and_mouse": 107,
+    "navigation_and_continuity": 35,
+    "resolutions": [
+      [
+        1280,
+        800
+      ],
+      [
+        960,
+        700
+      ]
+    ],
+    "release_resource_restorer": 4
+  },
+  "notes": "docs/releases/0.3.0-alpha.1.md",
+  "approved_candidate_sha256": "1310e79ab142ea6c0e994043a4ed2035d27285ce357f508b7a2d5f41ed0aea70",
+  "packaging": "Public alpha metadata and VERSION added; executable unchanged from approved IR-01 r4."
+}

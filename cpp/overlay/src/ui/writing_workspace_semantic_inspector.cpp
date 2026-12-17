@@ -16,7 +16,9 @@ void WritingWorkspace::show_semantic_layers(std::size_t offset) {
       semantic_explorer_document_id_ = d.id;
       offset = 0;
     }
-    const auto types = service_.writing().semantic_types();
+    auto types = service_.writing().semantic_types();
+    std::erase_if(types, [](const auto &t){return t.key=="inde.author.narrative-section";});
+    std::erase_if(d.semantics.annotations, [](const auto &a){return a.type_key=="inde.author.narrative-section";});
     const auto diagnostics = project::semantic_diagnostics(d, types);
     while (auto *child = semantic_page_.get_first_child())
       semantic_page_.remove(*child);

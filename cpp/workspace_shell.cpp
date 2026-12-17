@@ -1,5 +1,6 @@
 #include "inde/ui/workspace_shell.hpp"
 #include "inde/ui/accessibility.hpp"
+#include <map>
 namespace inde::ui {
 std::string_view workspace_name(WorkspaceId id) noexcept {
   switch (id) {
@@ -22,7 +23,7 @@ std::string_view workspace_name(WorkspaceId id) noexcept {
   }
   return "writing";
 }
-WorkspaceShell::WorkspaceShell() : Gtk::Box(Gtk::Orientation::VERTICAL, 12) {
+WorkspaceShell::WorkspaceShell() : Gtk::Box(Gtk::Orientation::VERTICAL, 0) {
   set_hexpand(true);
   set_vexpand(true);
   add_css_class("workspace-page");
@@ -63,8 +64,11 @@ WorkspaceShell::WorkspaceShell() : Gtk::Box(Gtk::Orientation::VERTICAL, 12) {
   navigation_scroll_.set_policy(Gtk::PolicyType::AUTOMATIC,
                                 Gtk::PolicyType::NEVER);
   navigation_scroll_.set_propagate_natural_height(true);
-  navigation_scroll_.set_child(navigation_);
-  append(navigation_scroll_);
+  navigation_.set_orientation(Gtk::Orientation::VERTICAL);navigation_.set_margin(8);
+  area_popover_.set_child(navigation_);area_selector_.set_popover(area_popover_);
+  area_selector_.set_label("Escrita ▾");area_selector_.set_name("workspace-area-selector");
+  for(auto *b:{&writing_button_,&comic_button_,&planning_button_,&review_button_,&editorial_button_,&graphs_button_,&maps_button_,&works_button_})
+    b->signal_clicked().connect([this]{area_popover_.popdown();});
   stack_.set_hexpand(true);
   stack_.set_vexpand(true);
   stack_.set_hhomogeneous(false);
@@ -77,6 +81,8 @@ void WorkspaceShell::add_workspace(Gtk::Widget &w, WorkspaceId id) {
 }
 void WorkspaceShell::show(WorkspaceId id) {
   current_ = id;
+  const std::map<WorkspaceId,std::string> names{{WorkspaceId::Catalog,"Obras"},{WorkspaceId::Writing,"Escrita"},{WorkspaceId::Comic,"Comic"},{WorkspaceId::Planning,"Planejamento"},{WorkspaceId::Review,"Revisão"},{WorkspaceId::Editorial,"Manuscrito"},{WorkspaceId::Graphs,"Cronologia"},{WorkspaceId::Cartography,"Mapas"}};
+  area_selector_.set_label(names.at(id)+" ▾");
   stack_.set_visible_child(std::string(workspace_name(id)));
   for (auto [button, workspace] :
        std::vector<std::pair<Gtk::ToggleButton *, WorkspaceId>>{

@@ -1,5 +1,7 @@
+#include "ui/writing_semantic_ui_support.hpp"
 #include "inde/ui/text_coordinates.hpp"
 #include "inde/ui/writing_workspace.hpp"
+#include "inde/application/narrative_sections.hpp"
 #include "inde/application/document_alternatives.hpp"
 #include "inde/application/text_clipboard.hpp"
 #include "inde/ui/context_menu.hpp"
@@ -143,7 +145,7 @@ void WritingWorkspace::build_clipboard_ui() {
       {"Marcar tempo no trecho…", [this] { edit_semantic_fields({}, "inde.semantic.temporal-context"); }, "x-office-calendar-symbolic"},
       {"Associar seleção a parte da narrativa…",[this]{show_narrative_association();},"insert-link-symbolic",true,false,false,[this]{Gtk::TextIter a,b;return current_document_ && editor_.get_buffer()->get_selection_bounds(a,b);}},
       {"Sugerir alteração…", [this] { suggest_editorial_change(); }, "document-edit-symbolic"},
-      {"Adicionar elemento da história à seleção…", [this] { show_text_entity(true); }, "list-add-symbolic"},
+      {"Novo elemento", [this] { show_text_entity(true); }, "list-add-symbolic"},
       {"Vincular elemento da história existente…", [this] { show_text_entity(false); }, "insert-link-symbolic"},
       {"Adicionar relação ao elemento da história do trecho…", [this] { show_text_relation(); }, "insert-link-symbolic"},
       {"Associar o trecho a uma ficha…", [this] { show_text_entity(false, true); }, "insert-link-symbolic"},
@@ -151,8 +153,33 @@ void WritingWorkspace::build_clipboard_ui() {
   for (std::size_t i=0;i<editor_actions.size();++i) {
     const std::string group = i<3 ? "structure" : i<8 ? "all" : i==8 ? "linguistic"
       : i==9 || i==10 || i==17 ? "semantic" : i==12 ? "text" : "bindings";
-    editor_actions[i].visible=[this,group]{return group=="all" || group==editor_specialization_;};
+    editor_actions[i].visible=[this,group,i]{return i==13 || i==14 || i==17 || group=="all" || group==editor_specialization_;};
+    if(i==13 || i==14 || i==17)editor_actions[i].available=[this]{Gtk::TextIter a,b;return current_document_ && editor_.get_buffer()->get_selection_bounds(a,b);};
   }
+  editor_actions.push_back({"Marcações neste trecho…",[this]{
+    try {
+      auto d=capture_editor_state();const auto state=capture_edit_state();
+      const auto begin=std::min(state.selection.cursor,state.selection.bound),end=std::max(state.selection.cursor,state.selection.bound);
+      std::vector<project::TextAnnotation> found;
+      for(const auto &a:d.semantics.annotations) {
+        if(a.status=="archived" || a.type_key=="inde.author.narrative-section")continue;
+        const auto at=std::find_if(d.anchors.begin(),d.anchors.end(),[&](const auto &v){return v.id==a.anchor_id;});
+        if(at!=d.anchors.end() && (begin==end?(begin>=at->start_offset && begin<at->end_offset):(begin<at->end_offset && end>at->start_offset)))found.push_back(a);
+      }
+      if(found.empty()){signal_status_message_.emit("Não há marcações neste trecho.");return;}
+      auto *dialog=new OverlayDialog("Marcações neste trecho",*owner_window(),true);dialog->add_button("Fechar",Gtk::ResponseType::CANCEL);
+      auto *box=dialog->get_content_area();const auto types=service_.writing().semantic_types();
+      for(const auto &a:found) {
+        const auto *type=project::find_annotation_type(types,a.type_key,a.type_version);
+        std::string title=type?author::annotation_label(*type):a.type_key;
+        if(auto speaker=a.fields.find("speaker");speaker!=a.fields.end() && !speaker->second.values.empty())title+=" · "+semantic_entity_name(a,"speaker",speaker->second.values.front());
+        semantic_ui::button(*box,title,[this,dialog,id=a.id,doc=d.id]{
+          semantic_ui::retire(dialog);if(current_document_ && current_document_->id==doc)show_semantic_annotation(id);
+        });
+      }
+      dialog->signal_response().connect([dialog](int){dialog->hide();});dialog->present();
+    }catch(const std::exception &e){show_error("Não foi possível consultar as marcações",e);}
+  },"dialog-information-symbolic"});
   editor_actions_ = editor_actions;
   editor_context_popover_ = attach_context_menu(editor_, std::move(editor_actions));
   auto keys = Gtk::EventControllerKey::create();
@@ -251,10 +278,11 @@ void WritingWorkspace::read_clipboard_chunk(const std::shared_ptr<ClipboardRead>
       const bool formatted = request->styles && request->mime == application::clipboard_mime;
       const auto fragment = formatted ? application::decode_fragment(request->bytes)
                                       : application::TextFragment{request->bytes, {}};
-      const auto before = capture_edit_state();
+      auto before = capture_edit_state();
       if(fragment.text.empty())return;
       const auto a=request->primary_target.value_or(std::min(cursor,bound)),
                  b=request->primary_target.value_or(std::max(cursor,bound));
+      if(active_visibility_id_.empty())before.document=application::ensure_narrative_section(before.document,a);
       auto after = active_visibility_id_.empty()
         ? application::paste_leaf_fragment(before,a,b,fragment,formatted,focused_resma_id_)
         : application::paste_visibility_fragment(before,editor_projection_,a,b,fragment,formatted);

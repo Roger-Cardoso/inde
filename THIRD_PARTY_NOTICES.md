@@ -32,3 +32,12 @@ A licença restrita do INDE não relicencia componentes externos nem impede seu
 uso conforme os termos próprios.
 
 O editor de objetos no INDE usa C++/GTK, sem WebKit/JavaScript. A matemática nativa usa [MicroTeX](https://github.com/NanoMichael/MicroTeX), núcleo MIT ([licença](cpp/vendor/microtex/LICENSE), [proveniência](cpp/vendor/microtex/PROVENANCE.json), [ajustes documentados](cpp/vendor/microtex/PATCHES.json)), e [TinyXML2](https://github.com/leethomason/tinyxml2), MIT ([licença](cpp/vendor/tinyxml2/LICENSE.txt), [proveniência](cpp/vendor/tinyxml2/PROVENANCE.json)). As licenças próprias das fontes são conservadas em `cpp/vendor/microtex/res/fonts/licences/`, `res/greek/LICENSE` e `res/cyrillic/LICENSE`; não devem ser confundidas com a licença do núcleo. A ponte Cairo foi adaptada para cairomm 1.16/pangomm 2.48. As licenças e fontes são incluídas na instalação.
+
+## Modelo contextual de português — Tatoeba
+
+Os dados em `recursos/previsao/pt-context-v1.lm` são uma adaptação estatística do
+export de português do Tatoeba, snapshot de 12/12/2026, sob CC BY 2.0 FR.
+Os colaboradores estão creditados em `recursos/previsao/CONTRIBUTORS.txt`.
+Proveniência, transformações e hashes constam em `manifest.json`; o aviso e a
+licença estão referenciados em `recursos/previsao/NOTICE.md`. Esses arquivos
+conservam seus termos próprios e devem acompanhar o modelo distribuído.

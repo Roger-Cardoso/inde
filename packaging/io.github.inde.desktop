@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=INDE
+GenericName=Narrative development environment
+GenericName[pt_BR]=Ambiente de criação de narrativas
+Comment=Create, plan and publish narratives
+Comment[pt_BR]=Crie, planeje e publique narrativas
+Exec=inde %f
+TryExec=inde
+Icon=inde
+Terminal=false
+Categories=Office;GTK;
+MimeType=application/x-inde-project;
+StartupNotify=true
+StartupWMClass=io.github.inde.publicacao.laboratorio

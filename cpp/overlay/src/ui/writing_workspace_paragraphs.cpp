@@ -4,6 +4,7 @@
 #include "inde/ui/accessibility.hpp"
 #include "inde/project/document_alternatives.hpp"
 #include "inde/application/semantic_anchor_engine.hpp"
+#include "inde/application/narrative_sections.hpp"
 #include <algorithm>
 #include <glibmm/main.h>
 #include <stdexcept>
@@ -14,8 +15,14 @@ bool WritingWorkspace::paragraph_before_edit(std::size_t start, std::size_t end,
     // Prepare evidence against the old representation, but publish it only
     // after every structural guard succeeds. A refused edit changes nothing.
     auto semantics = current_document_->semantics;
-    if (!semantics.anchors.empty()) {
-      auto before = capture_editor_state();
+    auto before = capture_editor_state();
+    if(!text.empty() && active_visibility_id_.empty()) {
+      const project::NarrativeIndex index(before.anchors,before.semantics);
+      if(index.at(start).path.empty())before=application::ensure_narrative_section(before,start);
+    }
+    const bool created=before.anchors.size()!=current_document_->anchors.size();
+    const auto pending_anchors=before.anchors;
+    if (!before.semantics.anchors.empty()) {
       application::SemanticAnchorEngine::edit(before,start,end,text);
       semantics = std::move(before.semantics);
     }
@@ -26,7 +33,12 @@ bool WritingWorkspace::paragraph_before_edit(std::size_t start, std::size_t end,
     if(project::canonical_paragraphs(current_document_->paragraphs))
       current_document_->content=project::render_paragraphs(current_document_->paragraphs);
     current_document_->resmas=std::move(resmas);
+    bool gravity_changed=created;
+    std::map<std::string,std::pair<project::AnchorGravity,project::AnchorGravity>> old_gravity;
+    for(const auto &old:current_document_->semantics.anchors)old_gravity.emplace(old.anchor_id,std::pair{old.start_gravity,old.end_gravity});
+    for(const auto &e:semantics.anchors)if(const auto old=old_gravity.find(e.anchor_id);old!=old_gravity.end() && old->second!=std::pair{e.start_gravity,e.end_gravity})gravity_changed=true;
     current_document_->semantics=std::move(semantics);
+    if(gravity_changed){current_document_->anchors=pending_anchors;restore_anchor_marks(pending_anchors);}
     return true;
   } catch (const std::exception &e) {
     signal_status_message_.emit(std::string("Edição não aplicada: ") + e.what());

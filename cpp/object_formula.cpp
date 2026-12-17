@@ -520,17 +520,17 @@ void bind(Record &r, const std::vector<Record> &records) {
   std::erase_if(r.overrides,
                 [&](const auto &v) { return !p.variables.contains(v.first); });
 }
-std::map<std::string, Result> evaluate(const std::vector<Record> &records) {
+std::map<std::string, Result> evaluate(const std::vector<Record> &records, EntityResolver entities) {
   validate(records);
   if (!records.empty() && records.front().advanced)
-    return rich::evaluate(records);
+    return rich::evaluate(records,entities);
   return Evaluation(records).all();
 }
 std::vector<Record> execute(const std::vector<Record> &records,
-                            const std::string &id) {
+                            const std::string &id, EntityResolver entities) {
   validate(records);
   if (!records.empty() && records.front().advanced)
-    return rich::execute(records, id);
+    return rich::execute(records, id,entities);
   Evaluation evaluation(records);
   const auto before = evaluation.all();
   if (!before.contains(id) || !before.at(id).valid)
@@ -563,7 +563,7 @@ std::vector<Record> execute(const std::vector<Record> &records,
         fail("revision_limit");
       ++r.revision;
     }
-  const auto after = evaluate(candidate);
+  const auto after = evaluate(candidate,entities);
   for (const auto &[key, result] : after)
     if (before.at(key).valid && !result.valid)
       fail("formula_execution_would_break_dependency");

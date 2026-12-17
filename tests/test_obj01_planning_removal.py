@@ -37,6 +37,6 @@ class PlanningRemoval(unittest.TestCase):
                 out=Path(target);out.mkdir(parents=True,exist_ok=True)
                 shutil.copyfile(root/'planejamento.png',out/'planejamento-exclusao.png')
                 shutil.copyfile(root/'planejamento-confirmacao.png',out/'planejamento-confirmacao.png')
-                shutil.copytree(root/'Demo-planejamento.inde',out/'Demo-planejamento.inde')
+                shutil.copyfile(root/'Teste-arquivo.inde',out/'Demo-planejamento.inde')
                 (out/'planejamento-exclusao.log').write_text(r.stdout+r.stderr)
 if __name__=='__main__':unittest.main(verbosity=2)

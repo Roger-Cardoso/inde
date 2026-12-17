@@ -1,0 +1,50 @@
+/* Native editor palette. Every painted surface has an explicit foreground. */
+window.inde-window .writing-toolbar { padding: 4px 8px; border: none; border-radius: 0; background: @inde_surface; color: @inde_fg; }
+window.inde-window .writing-toolbar entry { min-height: 26px; background: @inde_surface; border-color: transparent; color: @inde_fg; }
+window.inde-window .editor-tabs { padding: 0 10px; background: @inde_surface; color: @inde_fg; border-bottom: 1px solid @inde_border; }
+window.inde-window .editor-tabs button { border: none; border-bottom: 3px solid transparent; border-radius: 0; box-shadow: none; background: transparent; color: @inde_muted; min-height: 22px; padding: 8px 11px; }
+window.inde-window .editor-tabs button:checked { border-bottom-color: @inde_accent; color: @inde_accent_fg; background: @inde_accent_soft; font-weight: 600; }
+window.inde-window .editor-ribbon { padding: 5px 10px; background: @inde_surface; color: @inde_fg; border-bottom: 1px solid @inde_border; }
+window.inde-window .editor-ribbon button { min-height: 20px; padding: 4px 8px; }
+window.inde-window .editor-ribbon-group { border-right: 1px solid @inde_border; padding: 2px 12px 2px 3px; }
+window.inde-window .editor-ribbon-caption { color: @inde_muted; font-size: 0.8em; padding-top: 4px; }
+window.inde-window .editor-viewbar { background: @inde_bg; color: @inde_fg; padding: 4px 8px; border-bottom: 1px solid @inde_border; }
+window.inde-window .editor-viewbar button { min-height: 22px; padding: 3px 7px; }
+window.inde-window .editor-navigation { background: @inde_surface; color: @inde_fg; border-right: 1px solid @inde_border; padding: 10px; }
+window.inde-window .editor-navigation button { min-height: 24px; padding: 6px 8px; background: transparent; color: @inde_fg; border-color: transparent; }
+window.inde-window .editor-navigation button.editor-current { background: @inde_accent_soft; color: @inde_accent_fg; }
+window.inde-window .editor-properties { background: @inde_surface; color: @inde_fg; border-left: 1px solid @inde_border; padding: 10px; }
+window.inde-window .editor-properties .heading { color: @inde_fg; }
+window.inde-window .editor-sheet { background: @inde_bg; color: @inde_fg; }
+window.inde-window .editor-sheet > viewport { background: @inde_bg; color: @inde_fg; }
+window.inde-window .inde-native-item { background: @inde_paper; color: @inde_fg; border-radius: 5px; }
+window.inde-window .inde-native-text, window.inde-window .inde-native-text text { background: @inde_paper; color: @inde_fg; caret-color: @inde_fg; }
+window.inde-window .inde-native-text text selection, window.inde-window textview text selection { background: @inde_accent; color: @inde_on_accent; }
+window.inde-window .inde-native-selected { border-color: @inde_accent; }
+window.inde-window .reading-drop-before { box-shadow: inset 0 3px @inde_accent; }
+window.inde-window .reading-drop-after { box-shadow: inset 0 -3px @inde_accent; }
+window.inde-window .reading-drop-left { box-shadow: inset 3px 0 @inde_accent; }
+window.inde-window .reading-drop-right { box-shadow: inset -3px 0 @inde_accent; }
+/* Stable handles stay in the margin; focus and hover increase their emphasis. */
+window.inde-window button.editor-reading-handle { min-width: 18px; min-height: 20px; padding: 2px 4px; border-color: transparent; box-shadow: none; background: transparent; color: @inde_muted; }
+window.inde-window button.editor-reading-handle:hover, window.inde-window button.editor-reading-handle:focus { background: @inde_accent_soft; color: @inde_accent_fg; border-color: @inde_accent; }
+window.inde-window .narrative-root { background: @inde_accent_soft; color: @inde_accent_fg; }
+window.inde-window .narrative-nested { background: @inde_success_bg; color: @inde_success; }
+window.inde-window .narrative-passage { background: @inde_hover; color: @inde_fg; }
+window.inde-window .narrative-title, window.inde-window .narrative-title text { color: inherit; background: transparent; caret-color: @inde_fg; }
+window.inde-window .narrative-root .narrative-title label { color: @inde_accent_fg; }
+window.inde-window .narrative-nested .narrative-title label { color: @inde_success; }
+window.inde-window .narrative-passage .narrative-title label { color: @inde_fg; }
+window.inde-window .narrative-root entry, window.inde-window .narrative-nested entry, window.inde-window .narrative-passage entry { background: @inde_paper; color: @inde_fg; caret-color: @inde_fg; border-color: @inde_control_border; }
+window.inde-window .narrative-root entry.narrative-title, window.inde-window .narrative-nested entry.narrative-title, window.inde-window .narrative-passage entry.narrative-title { background: transparent; border-color: transparent; }
+window.inde-window .narrative-rail-root { background: @inde_accent; }
+window.inde-window .narrative-rail-nested { background: @inde_success; }
+window.inde-window .narrative-rail-passage { background: @inde_danger; }
+window.inde-window .narrative-context-value { background: @inde_hover; color: @inde_fg; }
+window.inde-window .dim-label { opacity: 1; color: @inde_muted; }
+window.inde-window .editor-state { padding: 3px 8px; color: @inde_muted; }
+window.inde-window .editor-state.error { color: @inde_danger; }
+popover button, popover entry, popover textview, popover textview text { color: @inde_fg; background: @inde_paper; }
+popover button:hover { background: @inde_hover; }
+popover button:disabled { color: @inde_disabled; }
+popover entry selection, popover textview text selection { background: @inde_accent; color: @inde_on_accent; }

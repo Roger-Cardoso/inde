@@ -1,0 +1,13 @@
+{
+  "client_id": "Iv23liyEujqvtF7SokAx",
+  "app_slug": "inde-github",
+  "authentication": "device_flow",
+  "registration_status": "client_id_configured",
+  "permissions": {
+    "contents": "write",
+    "workflows": "write",
+    "actions": "read",
+    "pages": "write",
+    "metadata": "read"
+  }
+}

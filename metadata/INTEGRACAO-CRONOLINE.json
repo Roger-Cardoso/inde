@@ -1,0 +1,9 @@
+{
+  "arquivo": "cpp/contextual_cronoline.cpp",
+  "origem": "Cronoline/WEB/Gráfico-Projeção-Narrativa-V24.html",
+  "sha256_origem": "00bd6414be106795660e434fc5ad1e5a5ad50ba03948273ae475d8a755d7d6dc",
+  "ambiente_nativo": "Plano narrativo → Projeção narrativa",
+  "atualizacao": "2026-12-05",
+  "contrato": "docs/arquitetura/PLANEJAMENTO-PERCURSOS-PROJECAO.md",
+  "validacao": "docs/validacao/VALIDACAO-PLANEJAMENTO-VISUAL-2026-12-05.md"
+}

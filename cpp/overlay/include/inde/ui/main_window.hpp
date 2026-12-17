@@ -1,3 +1,4 @@
+#include "focused_navigation.hpp"
 #pragma once
 
 #include "inde/application/project_service.hpp"
@@ -18,7 +19,7 @@
 
 #include <gtkmm.h>
 #include "publication_service.hpp"
-namespace inde::project_file { class FileSession; class ConfirmationTask; class OperationControl; class Preparation; enum class RecoveryChoice; struct ConfirmationResult; struct Revision; }
+namespace inde::project_file { class FileSession; class ConfirmationTask; class OperationControl; class Preparation; enum class RecoveryChoice; struct ConfirmationResult; struct Revision; struct MetadataReceipt; }
 #include "comic_ui.hpp"
 #include <optional>
 
@@ -36,6 +37,31 @@ private:
   friend struct ComicWorkspaceProbe;
   friend struct ProjectFileTaskProbe;
   bool on_close_request() override;
+  void setup_focused_navigation();
+  void open_navigation();
+  void close_navigation();
+  void navigation_choose(const std::string &);
+  void navigation_return();
+  void apply_focused_pages();
+  bool before_workspace_change(WorkspaceId);
+  void load_navigation_memory();
+  void append_navigation_preferences(std::map<std::string,std::string> &);
+  std::string navigation_route() const;
+  ViewState navigation_snapshot();
+  void restore_navigation_snapshot(const ViewState &);
+  FocusedNavigation navigation_menu_;
+  std::uint64_t navigation_token_{};
+  std::optional<ViewState> navigation_origin_,navigation_open_origin_,file_navigation_snapshot_;
+  void resume_navigation_after_file_task();
+  std::map<std::string,ViewState> navigation_memory_;
+  std::string navigation_project_,navigation_destination_;
+  bool navigation_restore_{};
+  Glib::RefPtr<Gtk::EventControllerKey> navigation_keys_;
+  GWeakRef navigation_focus_{};
+  Glib::RefPtr<Gtk::TextBuffer> navigation_buffer_;
+  int navigation_cursor_{},navigation_bound_{};
+  Gtk::Label *navigation_hint_{};
+  bool navigation_hint_delivered_{};
   void build_ui();
   void show_publication();
   void show_objects();
@@ -50,15 +76,17 @@ private:
   void flush_project_file();
   void create_project_file_at(const std::filesystem::path &);
   void copy_project_file_to(const std::filesystem::path &, bool);
-  void adopt_project_file(std::unique_ptr<project_file::FileSession>);
-  void rebind_project_file();
+  void adopt_project_file(std::unique_ptr<project_file::FileSession>, application::PreparedProjectOpen &&);
+  void rebind_project_file(application::PreparedProjectOpen &&);
   void project_file_open_failed(const std::filesystem::path &, std::exception_ptr);
   void present_file_history(std::vector<project_file::Revision>);
   void start_file_operation(const std::string &,
       std::function<std::int64_t(project_file::OperationControl &)>,
       std::function<void(const project_file::ConfirmationResult &)>, bool = false, bool = false);
-  void create_legacy_project(const std::filesystem::path &, const std::string &);
-  void open_legacy_project(const std::filesystem::path &);
+  void choose_directory_import();
+  void choose_import_destination(const std::filesystem::path &);
+  void import_project_directory(const std::filesystem::path &, const std::filesystem::path &);
+  void show_file_recovery();
   bool finish_project_file_close();
   void copy_project_file();
   void show_file_history();
@@ -71,6 +99,8 @@ private:
   void queue_file_confirmation_exit();
   bool poll_file_confirmation();
   void stop_file_confirmation();
+  std::map<std::string, std::string> capture_context_preferences();
+  void finish_file_metadata();
   void file_confirmation_failed(std::exception_ptr, bool);
   void open_project_at(const std::filesystem::path &path);
   void save_project();
@@ -119,6 +149,8 @@ private:
   std::function<void()> file_task_next_;
   std::function<void(const project_file::ConfirmationResult &)> file_task_done_;
   std::shared_ptr<project_file::Preparation> file_preparation_;
+  std::shared_ptr<project_file::MetadataReceipt> file_metadata_receipt_;
+  std::string file_metadata_warning_;
   std::function<std::int64_t(project_file::OperationControl &)> file_prepared_work_;
   bool file_native_started_{}, file_stamp_native_{}, file_finish_announced_{};
   std::string file_task_title_{"Salvando projeto"};

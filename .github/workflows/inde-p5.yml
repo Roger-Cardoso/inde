@@ -6,8 +6,51 @@ on:
     paths:
       - cpp/project_file*
       - cpp/CMakeLists.txt
+      - cpp/cmake/DesktopIntegration.cmake
+      - packaging/**
+      - scripts/manutencao/integrar-desktop.py
+      - scripts/manutencao/montar-pacote-linux.py
       - cpp/base_patches.json
+      - cpp/base_additions/**
       - cpp/integrar_project_file.py
+      - cpp/integrar_file_only.py
+      - cpp/integrar_narrative_sections.py
+      - cpp/editor_chrome.css
+      - cpp/inline_popup*
+      - cpp/text_popup_actions.hpp
+      - cpp/writing_inline_popup.cpp
+      - cpp/text_prediction*
+      - cpp/text_entity_links*
+      - cpp/writing_entity_links.cpp
+      - cpp/writing_prediction_vocabulary.cpp
+      - recursos/previsao/**
+      - scripts/manutencao/preparar-modelo-previsao.py
+      - cpp/editor_contrast*
+      - cpp/editor_performance*
+      - cpp/editor_viewport.hpp
+      - cpp/editor_semantic*
+      - cpp/semantic_*
+      - cpp/writing_semantic*
+      - cpp/integrar_editor_semantico.py
+      - cpp/editor_design*
+      - cpp/editor_surface*
+      - cpp/editor_image*
+      - cpp/editor_output*
+      - cpp/editorial_*
+      - cpp/integrar_editorial_views.py
+      - cpp/html_escape.cpp
+      - cpp/object_publication.cpp
+      - cpp/integrar_editor_visual.py
+      - cpp/editor_specialty.hpp
+      - cpp/writing_specialty_restore.cpp
+      - cpp/writing_editor_chrome.cpp
+      - cpp/writing_narrative_sections.cpp
+      - cpp/narrative_sections_tests.cpp
+      - cpp/semantic_publication_tests.cpp
+      - cpp/literary_projection.cpp
+      - tests/semantic/**
+      - cpp/main_window_project_import.cpp
+      - Abrir-INDE-especial.sh
       - cpp/integrar_gtk.py
       - cpp/main_window_project_file*.cpp
       - cpp/main_window_comic.cpp
@@ -16,11 +59,22 @@ on:
       - cpp/object_composite_pilot.cpp
       - cpp/object_native_tests.cpp
       - cpp/object_native_ui*
+      - cpp/object_text_projection*
       - cpp/writing_project_file.cpp
+      - cpp/comic_service.*
+      - cpp/comic_ui.*
+      - cpp/comic_workspace_state.cpp
       - cpp/document_recovery_transport*
       - cpp/writing_object_integration.cpp
       - cpp/overlay/**
       - tests/project_file/**
+      - tests/project_file_readback.py
+      - tests/test_obj01*.py
+      - tests/obj01_*cases.py
+      - tests/run_obj01_real_input.py
+      - tests/test_sessao_nativa.py
+      - cpp/object_native_smoke.cpp
+      - cpp/planning_removal_smoke.cpp
       - scripts/demos/Abrir-demo-arquivo-unico*.sh
       - scripts/demos/Abrir-demo-confirmacao-assincrona.sh
       - scripts/demos/Abrir-demo-operacoes-arquivo.sh
@@ -30,8 +84,51 @@ on:
     paths:
       - cpp/project_file*
       - cpp/CMakeLists.txt
+      - cpp/cmake/DesktopIntegration.cmake
+      - packaging/**
+      - scripts/manutencao/integrar-desktop.py
+      - scripts/manutencao/montar-pacote-linux.py
       - cpp/base_patches.json
+      - cpp/base_additions/**
       - cpp/integrar_project_file.py
+      - cpp/integrar_file_only.py
+      - cpp/integrar_narrative_sections.py
+      - cpp/editor_chrome.css
+      - cpp/inline_popup*
+      - cpp/text_popup_actions.hpp
+      - cpp/writing_inline_popup.cpp
+      - cpp/text_prediction*
+      - cpp/text_entity_links*
+      - cpp/writing_entity_links.cpp
+      - cpp/writing_prediction_vocabulary.cpp
+      - recursos/previsao/**
+      - scripts/manutencao/preparar-modelo-previsao.py
+      - cpp/editor_contrast*
+      - cpp/editor_performance*
+      - cpp/editor_viewport.hpp
+      - cpp/editor_semantic*
+      - cpp/semantic_*
+      - cpp/writing_semantic*
+      - cpp/integrar_editor_semantico.py
+      - cpp/editor_design*
+      - cpp/editor_surface*
+      - cpp/editor_image*
+      - cpp/editor_output*
+      - cpp/editorial_*
+      - cpp/integrar_editorial_views.py
+      - cpp/html_escape.cpp
+      - cpp/object_publication.cpp
+      - cpp/integrar_editor_visual.py
+      - cpp/editor_specialty.hpp
+      - cpp/writing_specialty_restore.cpp
+      - cpp/writing_editor_chrome.cpp
+      - cpp/writing_narrative_sections.cpp
+      - cpp/narrative_sections_tests.cpp
+      - cpp/semantic_publication_tests.cpp
+      - cpp/literary_projection.cpp
+      - tests/semantic/**
+      - cpp/main_window_project_import.cpp
+      - Abrir-INDE-especial.sh
       - cpp/integrar_gtk.py
       - cpp/main_window_project_file*.cpp
       - cpp/main_window_comic.cpp
@@ -40,11 +137,22 @@ on:
       - cpp/object_composite_pilot.cpp
       - cpp/object_native_tests.cpp
       - cpp/object_native_ui*
+      - cpp/object_text_projection*
       - cpp/writing_project_file.cpp
+      - cpp/comic_service.*
+      - cpp/comic_ui.*
+      - cpp/comic_workspace_state.cpp
       - cpp/document_recovery_transport*
       - cpp/writing_object_integration.cpp
       - cpp/overlay/**
       - tests/project_file/**
+      - tests/project_file_readback.py
+      - tests/test_obj01*.py
+      - tests/obj01_*cases.py
+      - tests/run_obj01_real_input.py
+      - tests/test_sessao_nativa.py
+      - cpp/object_native_smoke.cpp
+      - cpp/planning_removal_smoke.cpp
       - scripts/demos/Abrir-demo-arquivo-unico*.sh
       - scripts/demos/Abrir-demo-confirmacao-assincrona.sh
       - scripts/demos/Abrir-demo-operacoes-arquivo.sh
@@ -114,7 +222,7 @@ jobs:
       - name: Install native INDE dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --yes build-essential cmake ninja-build pkg-config libgtkmm-4.0-dev libsqlite3-dev uuid-dev libicu-dev libhunspell-dev libenchant-2-2 hunspell-pt-br libfontconfig-dev xvfb xauth xdotool xclip xfwm4 dbus-x11 locales
+          sudo apt-get install --yes build-essential cmake ninja-build pkg-config zip libgtkmm-4.0-dev libsoup-3.0-dev libsqlite3-dev uuid-dev libicu-dev libhunspell-dev libenchant-2-2 hunspell-pt-br libfontconfig-dev xvfb xauth x11-utils xdotool xclip xfwm4 dbus-x11 x11-xkb-utils locales shared-mime-info desktop-file-utils python3-gi libgtk-3-bin imagemagick
           sudo localedef -i pt_BR -f UTF-8 pt_BR.UTF-8
       - name: Verify archive provenance and extract source
         run: |
@@ -123,25 +231,122 @@ jobs:
       - name: Build native core tests and editor
         run: |
           cmake -S cpp -B build-nativo -G Ninja -DCMAKE_BUILD_TYPE=Release -DINDE_BUILD_CORE_TESTS=ON
-          cmake --build build-nativo --parallel 2 --target inde inde_recovery_transport_tests inde_object_native_tests inde_project_file_cli inde_project_file_tests inde_project_file_native_tests inde_project_file_session_tests inde_project_file_task_tests inde_project_file_benchmark
+          cmake --build build-nativo --parallel 2 --target inde inde_web_bridge inde_recovery_transport_tests inde_object_native_tests inde_project_file_cli inde_project_file_tests inde_project_file_native_tests inde_project_file_session_tests inde_project_file_task_tests inde_project_file_open_tests inde_project_file_import_tests inde_project_file_recovery_tests inde_project_file_metadata_tests inde_narrative_sections_tests inde_narrative_structure_tests inde_semantic_publication_tests inde_project_file_comic_tests inde_project_file_comic_ui_tests inde_project_file_benchmark inde_planning_removal_tests inde_native_insertion_tests inde_object_native_tests inde_object_text_projection_tests inde_native_math_tests inde_publication_tests inde_editor_contrast_tests inde_editor_design_tests inde_editor_output_tests inde_editor_composition_demo inde_editor_semantic_tests inde_editor_semantic_demo inde_editor_performance_cache_tests inde_editor_performance_fixture inde_editor_performance_benchmark inde_editor_surface_tests inde_text_prediction_tests inde_text_prediction_vocabulary_tests inde_text_prediction_probe inde_inline_popup_tests inde_editor_toolbar_tests inde_editor_interaction_tests
       - name: Run native P5 integration and refusal cases
-        run: ctest --test-dir build-nativo -R '^(inde_project_file|inde_object_native_tests|inde_recovery_transport_tests)' --output-on-failure
+        run: ctest --test-dir build-nativo -R '^(inde_inline_popup_tests|inde_editor_(toolbar|interaction)_tests|inde_text_prediction(_vocabulary)?_tests|inde_project_file|inde_narrative_(sections|structure)_tests|inde_object_native_tests|inde_recovery_transport_tests|inde_editor_(contrast|design|output|semantic|performance_cache|projection|surface)_tests)' --output-on-failure
+      - name: Produce the actual mixed editorial composition demo
+        run: |
+          build-nativo/inde_editor_composition_demo "$RUNNER_TEMP/editor-composition-demo"
+          build-nativo/inde_project_file verificar "$RUNNER_TEMP/editor-composition-demo/DEMONSTRACAO.inde"
       - name: Produce a real synthetic native project and versioned file
         run: build-nativo/inde_project_file_native_tests "$RUNNER_TEMP/p5-native-demo"
       - name: Open actual demo and save and quit by keyboard
         run: xvfb-run -a dbus-run-session -- python3 tests/project_file/test_native_demo.py "$RUNNER_TEMP/p5-gtk-demo"
       - name: Verify native file Save, restore, both copies, crash recovery and safe exit
         run: xvfb-run -a dbus-run-session -- python3 tests/project_file/test_native_session.py "$RUNNER_TEMP/p5b-native-session"
-      - name: Exercise block format in the native lifecycle
+      - name: Run 50 graphical checks of the block format, confirmation, operations and preparation
+        run: python3 tests/project_file/run_graphical_50.py "$RUNNER_TEMP/p5-graphical-50"
+      - name: Verify Comic drafts, cancelled publication and interrupted recovery by real input
+        run: >-
+          xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp'
+          dbus-run-session -- python3 tests/project_file/test_native_comic_session.py
+          "$RUNNER_TEMP/p5-comic-session"
+      - name: Verify file-only default actions and preserved directory imports by real input
+        run: >-
+          xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp'
+          dbus-run-session -- python3 tests/project_file/test_native_file_only.py
+          "$RUNNER_TEMP/p5-file-only"
+      - name: Verify narrative writing, inheritance, split and merge previews, undo and object ownership through actual input
+        run: >-
+          xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp'
+          dbus-run-session -- python3 tests/project_file/test_native_sections.py
+          "$RUNNER_TEMP/p5-narrative-sections"
+      - name: Verify narrative section names and contexts remain private in publication
+        run: python3 tests/semantic/check_projection.py "$RUNNER_TEMP/p5-narrative-publication"
+      - name: Verify narrative movement including document end, removed subsections, Ctrl Tab focus and direct tree children
+        run: >-
+          xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp'
+          dbus-run-session -- python3 tests/project_file/test_native_narrative_keys.py
+          "$RUNNER_TEMP/p5-narrative-keys"
+      - name: Verify empty narrative parents, explicit header input and section creation counts
+        run: >-
+          xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp'
+          dbus-run-session -- python3 tests/project_file/test_native_narrative_hierarchy.py
+          "$RUNNER_TEMP/p5-narrative-hierarchy"
+      - name: Verify last-block movement reserves fresh blanks without capturing neighbors
+        run: >-
+          xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp'
+          dbus-run-session -- python3 tests/project_file/test_native_narrative_refill.py
+          "$RUNNER_TEMP/p5-narrative-refill"
+      - name: Verify deleting blank lines in Text preserves independent narrative return positions
+        run: >-
+          xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp'
+          dbus-run-session -- python3 tests/project_file/test_native_narrative_positions.py
+          "$RUNNER_TEMP/p5-narrative-positions"
+      - name: Verify integrated editor ribbons, shared sheet, light and dark themes
+        run: >-
+          xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp'
+          dbus-run-session -- sh -c 'xfwm4 --compositor=off >/tmp/editor-wm.log 2>&1 & python3 tests/project_file/test_native_editor_chrome.py "$RUNNER_TEMP/p5-editor-chrome"'
+      - name: Verify shipped offline prediction model and credits
+        run: python3 -m unittest discover -s tests/project_file -p test_prediction_model.py -v
+      - name: Verify offline writing prediction popup through keyboard and mouse
+        run: >-
+          xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp'
+          dbus-run-session -- python3 tests/project_file/test_native_text_prediction.py
+          "$RUNNER_TEMP/p5-text-prediction"
+      - name: Verify project vocabulary and story links through actual input
+        run: >-
+          xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp'
+          dbus-run-session -- python3 tests/project_file/test_native_prediction_vocabulary_links.py
+          "$RUNNER_TEMP/p5-prediction-vocabulary-links"
+      - name: Verify inline commands on the shared text sheet through actual input
+        run: >-
+          xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp'
+          dbus-run-session -- python3 tests/project_file/test_native_inline_popup.py
+          "$RUNNER_TEMP/p5-inline-popup"
+      - name: Verify simultaneous narrative and reordering views across all specialties
+        # Shared structure must work through actual input, in every specialty.
+        # Keep this as a separate run so its artifacts identify the new contract.
+        run: >-
+          xvfb-run -a -s '-screen 0 1800x1600x24 -nolisten tcp'
+          dbus-run-session -- python3 tests/project_file/test_native_shared_structure.py
+          "$RUNNER_TEMP/p5-shared-structure"
+      - name: Verify editorial organizations, paragraph properties, rulers and output views through actual input
+        run: >-
+          xvfb-run -a -s '-screen 0 1800x1500x24 -nolisten tcp'
+          dbus-run-session -- python3 tests/project_file/test_native_editor_design.py
+          "$RUNNER_TEMP/p5-editor-design"
+      - name: Verify v2 annotation output and private naming metadata
+        run: python3 tests/semantic/check_editor_names.py "$RUNNER_TEMP/p5-editor-names-html"
+      - name: Verify reading anchor across presentation, editing and reopen
+        run: >-
+          xvfb-run -a -s '-screen 0 1800x1500x24 -nolisten tcp'
+          dbus-run-session -- python3 tests/project_file/test_editor_performance.py
+          "$RUNNER_TEMP/p5-editor-viewport" --count 100 --fast-observer --navigation-checks
+      - name: Verify selection entities, chosen names, replies and contextual hover
+        run: >-
+          xvfb-run -a -s '-screen 0 1800x1500x24 -nolisten tcp'
+          dbus-run-session -- python3 tests/project_file/test_native_editor_semantic.py
+          "$RUNNER_TEMP/p5-editor-semantic"
+      - name: Verify native objects and saved single-file readback
         env:
-          P5_TRANSPORT_BLOCKS: "1"
-        run: xvfb-run -a dbus-run-session -- python3 tests/project_file/test_native_session.py "$RUNNER_TEMP/p5c-native-session"
-      - name: Verify responsive confirmation, cancellation, queued exit and recovery
-        run: xvfb-run -a dbus-run-session -- python3 tests/project_file/test_native_confirmation.py "$RUNNER_TEMP/p5d-native-confirmation"
-      - name: Verify combined asynchronous open, create, copies and paginated history
-        run: xvfb-run -a dbus-run-session -- python3 tests/project_file/test_native_operations.py "$RUNNER_TEMP/p5d2-native-operations"
-      - name: Verify responsive native preparation and object confirmation
-        run: xvfb-run -a dbus-run-session -- python3 tests/project_file/test_native_preparation.py "$RUNNER_TEMP/p5d3-native-preparation"
+          GSK_RENDERER: cairo
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          GTK_A11Y: none
+        run: xvfb-run -a python3 -m unittest discover -s tests -p test_obj01_native.py -v
+      - name: Verify planning removal in the single-file editor
+        env:
+          INDE_REAL_INPUT_FULL_SUITE: "1"
+          INDE_REAL_INPUT_CASE: PlanningRemoval
+          GTK_A11Y: none
+          GSK_RENDERER: cairo
+        run: python3 tests/run_obj01_real_input.py
+      - name: Verify native publication refusals and private source exclusion
+        run: python3 -m unittest discover -s tests -p test_sessao_nativa.py -v
+      - name: Verify real editing, fluency and reordering with saved file readback
+        env:
+          INDE_TEST_ARTIFACTS: ${{ runner.temp }}/p5-editor-regressions
+        run: python3 tests/run_obj01_real_input.py
       - name: Measure persistent confirmation and history growth
         run: |
           mkdir -p "$RUNNER_TEMP/p5c-performance"
@@ -165,11 +370,21 @@ jobs:
             ${{ runner.temp }}/p5-native-demo
             ${{ runner.temp }}/p5-gtk-demo
             ${{ runner.temp }}/p5b-native-session
-            ${{ runner.temp }}/p5c-native-session
+            ${{ runner.temp }}/p5-graphical-50
+            ${{ runner.temp }}/p5-comic-session
+            ${{ runner.temp }}/p5-file-only
+            ${{ runner.temp }}/p5-narrative-sections
+            ${{ runner.temp }}/p5-narrative-keys
+            ${{ runner.temp }}/p5-narrative-hierarchy
+            ${{ runner.temp }}/p5-narrative-refill
+            ${{ runner.temp }}/p5-editor-chrome
+            ${{ runner.temp }}/p5-text-prediction
+            ${{ runner.temp }}/p5-inline-popup
+            ${{ runner.temp }}/p5-prediction-vocabulary-links
+            ${{ runner.temp }}/p5-narrative-positions
+            ${{ runner.temp }}/p5-narrative-publication
+            ${{ runner.temp }}/p5-editor-regressions
             ${{ runner.temp }}/p5c-performance
-            ${{ runner.temp }}/p5d-native-confirmation
-            ${{ runner.temp }}/p5d2-native-operations
-            ${{ runner.temp }}/p5d3-native-preparation
             dados/p5-demo-*
           if-no-files-found: warn
           retention-days: 7

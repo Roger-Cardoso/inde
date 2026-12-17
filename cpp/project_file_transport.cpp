@@ -428,6 +428,11 @@ bool directory_matches(Store &store, const State &state, const fs::path &source,
 }
 State pack_directory(const fs::path &source, const fs::path &new_file,
                      TransportProfile profile, OperationControl *control) {
+  return pack_directory(source, new_file, profile, control, {});
+}
+State pack_directory(const fs::path &source, const fs::path &new_file,
+                     TransportProfile profile, OperationControl *control,
+                     const std::function<void(Store &, const State &)> &validate) {
   need(!fs::exists(fs::symlink_status(new_file)), "destination_exists",
        "O destino precisa ser um arquivo novo.");
   auto captured = capture(source, new_file, profile, control);
@@ -453,6 +458,16 @@ State pack_directory(const fs::path &source, const fs::path &new_file,
         publish_capture(store, old, captured,
                         "Importar cópia da pasta de projeto", &preparation);
     store.verify(control);
+    if (validate) {
+      validate(store, result);
+      const auto checked = store.head();
+      need(checked.sequence == result.sequence && checked.hash == result.hash &&
+               checked.project_id == result.project_id && checked.store_id == result.store_id,
+           "validation_changed", "A validação alterou o estado preparado; o destino não foi publicado.");
+    }
+    // A domain check can take time. Keep all read reservations and recheck
+    // ordinary source files before sealing publication.
+    unchanged(captured, control);
   }
   if (control)
     control->seal();

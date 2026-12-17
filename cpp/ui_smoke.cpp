@@ -23,9 +23,10 @@ void capture(Gtk::Widget &widget, const fs::path &path) {
   surface->write_to_png(path.string());
 }
 int main(int argc, char **argv) {
-  if (argc != 3)
+  const bool objects=argc==4 && std::string(argv[1])=="--objetos";
+  if (argc != 3 && !objects)
     return 2;
-  const fs::path project = argv[1], picture = argv[2];
+  const fs::path project = argv[objects?2:1], picture = argv[objects?3:2];
   setenv("XDG_CONFIG_HOME", (project.parent_path() / "perfil-ui").c_str(), 1);
   auto app = Gtk::Application::create("io.github.inde.publicacao.smoke",
                                       Gio::Application::Flags::NON_UNIQUE);
@@ -48,6 +49,10 @@ int main(int argc, char **argv) {
               throw std::runtime_error("Timeout GTK");
             if (stage == 0) {
               page.refresh();
+              if(objects) {
+                inde::ui::PublicationPageProbe::catalog_generate(page);
+                stage=1;return true;
+              }
               inde::ui::PublicationPageProbe::site(page);
               inde::ui::PublicationPageProbe::edition(page);
               inde::ui::PublicationPageProbe::recover(page);
@@ -64,6 +69,7 @@ int main(int argc, char **argv) {
               return true;
             }
             result = 0;
+            if(objects) std::cout<<"GTK: catálogo com objetos preparado, gerado e reaberto pela interface real\n";
             std::cout << "GTK: formulários, gravação, seleção explícita, "
                          "bloqueios, geração assíncrona e reabertura OK\n";
             window.hide();

@@ -248,6 +248,7 @@ def brand_html(template, site):
 
 def materialize(data, root):
     site = data['site']
+    community = data.get('community', {})
     works = data.get('obras', [data['obra']] if data.get('obra') else [])
     folders = [w.get('pasta_publica',('obra-'+w['id']) if 'obras' in data else 'obra') for w in works]
     prefix = site['caminho_base']
@@ -266,7 +267,12 @@ def materialize(data, root):
     for name in ('index.html', 'index-app.html'):
         (root / name).write_text(redirect)
     (root / '404.html').write_text('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Página não encontrada</title><a href="' + prefix + '/home/">Voltar à biblioteca</a></html>')
-    (root / 'privacidade.html').write_text('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Leitura e privacidade</title><h1>Leitura e privacidade</h1><p>Este site guarda preferências e progresso apenas no navegador. Comentários e reações estão desativados nesta edição.</p><p>Responsável pela publicação: ' + escape(site['autor']) + '.</p></html>')
+    interactions = (
+        'Se você usar comentários ou reações, a solicitação será enviada ao serviço do Site.'
+        if community.get('comments') or community.get('reactions')
+        else 'Comentários e reações estão desativados nesta edição.'
+    )
+    (root / 'privacidade.html').write_text('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Leitura e privacidade</title><h1>Leitura e privacidade</h1><p>Este site guarda preferências de leitura e progresso no navegador. ' + interactions + '</p><p>Responsável pela publicação: ' + escape(site['autor']) + '.</p></html>')
     (root / '.nojekyll').touch()
     if site['origem']:
         # Somente um domínio próprio exige CNAME. github.io usa a configuração do Pages.
@@ -274,8 +280,10 @@ def materialize(data, root):
         if not hostname.endswith('.github.io'):
             (root / 'CNAME').write_text(hostname + '\n')
     save_json(root / 'configuracao-site.json', {'schema_version': 2, 'url_publica': site['origem'], 'caminho_base': prefix,
-              'comentarios': {'ativado': False, 'obras': True, 'capitulos': True, 'api_url': '', 'turnstile_site_key': ''},
-              'reacoes': {'ativado': False, 'obras': True, 'capitulos': True}})
+              'comentarios': {'ativado': community.get('comments', False), 'obras': True,
+                              'capitulos': True, 'api_url': community.get('api', ''),
+                              'turnstile_site_key': community.get('public_key', '')},
+              'reacoes': {'ativado': community.get('reactions', False), 'obras': True, 'capitulos': True}})
     save_json(root / 'obras.json', {'schema_version': 2, 'obras': folders})
     colors = {'verde': '#8be8d0', 'violeta': '#c4b5fd', 'ambar': '#f2cb88'}
     with (root / 'css-global/global.css').open('a') as stream:
@@ -334,6 +342,10 @@ def build(data, destination):
         materialize(data, root)
         gerar(root)
         output = root / 'site'
+        studio_catalog = data['destino']['tipo'] == 'github' and 'obras' in data
+        if studio_catalog:
+            # UniLit Studio expects this file even for a default Pages hostname.
+            (output / 'CNAME').touch(exist_ok=True)
         prefix = data['site']['caminho_base']
         # Recursos com endereço absoluto em modelos legados também respeitam o caminho base.
         if prefix:
@@ -344,6 +356,9 @@ def build(data, destination):
         files = {str(p.relative_to(output)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(output.rglob('*')) if p.is_file()}
         # O recibo público descreve apenas arquivos públicos; nunca guarda o retrato de autoria.
         save_json(output / 'inde-publicacao.json', {'schema_version': 1, 'motor': 'inde-publicacao-laboratorio-0.6', 'arquivos': files})
+        if studio_catalog:
+            import pacote_pages
+            save_json(output / pacote_pages.MARKER, pacote_pages.manifest(output))
         os.replace(output, destination)
     return destination
 
@@ -351,7 +366,7 @@ def build(data, destination):
 def engine_revision():
     files = [BASE / name for name in ('publicacao.py', 'crud.py', 'ponte_inde.py', 'identidade_publica.py') if (BASE / name).is_file()]
     for name in ('motor', 'recursos'):
-        files.extend(p for p in (BASE / name).rglob('*') if p.is_file() and '__pycache__' not in p.parts)
+        files.extend(p for p in (BASE / name).rglob('*') if p.is_file() and '__pycache__' not in p.parts and 'cartografia-referencia' not in p.relative_to(BASE).parts)
     return digest({str(p.relative_to(BASE)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(files)})
 
 
@@ -362,6 +377,13 @@ def build_native_comic(payload, destination):
     if payload.get('version') != 1 or payload.get('media') != 'comic':
         raise ValueError('Versão ou mídia do retrato comic incompatível.')
     site = payload['site']
+    if site['destination'] == 'github':
+        from urllib.parse import urlparse
+        host = (urlparse(site['origin']).hostname or '').lower()
+        repo = site['repository'].split('/')[-1]
+        expected = ('/' + repo) if host.endswith('.github.io') and repo.lower() != host else ''
+        if site['base_path'] != expected:
+            raise ValueError('Caminho base incompatível com o GitHub Pages. Ajuste o caminho no Site, salve e prepare novamente.')
     if site['removed']:
         raise ValueError('Site retirado.')
     data = new_project()
@@ -421,9 +443,31 @@ def build_native_edition(source, destination):
     protocol = payload.get('protocol')
     if protocol == 'inde.web.comic':
         return build_native_comic(payload, destination)
-    if protocol not in ('inde.web.edition', 'inde.web.catalog') or payload.get('version') not in (1,2):
+    if protocol not in ('inde.web.edition', 'inde.web.catalog') or payload.get('version') not in (1,2,3):
         raise ValueError('Retrato de Edição ou catálogo incompatível.')
+    items = payload['editions'] if protocol == 'inde.web.catalog' else [payload]
+    semantic_native = any(document.get('semantics', {}).get('version', 1) >= 2 and
+                          (document['semantics'].get('annotations') or document['semantics'].get('relations'))
+                          for item in items for unit in item['snapshot']['units'] for document in unit['documents'])
+    if payload.get('version') == 3 or semantic_native or any(document.get('objects') is not None for item in items
+           for unit in item['snapshot']['units'] for document in unit['documents']):
+        raw = Path(source).read_bytes()
+        result = subprocess.run([str(native_binary()), '--gerar-literario', str(Path(source).resolve()),
+                                 str(Path(destination).resolve()), str(BASE / 'recursos'),
+                                 hashlib.sha256(raw).hexdigest()],
+                                env=dict(os.environ, INDE_PUBLICACAO_RECURSOS=str(BASE)),
+                                capture_output=True, text=True, timeout=120)
+        if result.returncode:
+            raise ValueError(result.stderr.strip() or 'A publicação composta foi recusada.')
+        return json.loads(result.stdout)
     site = payload['site']
+    if site['destination'] == 'github':
+        from urllib.parse import urlparse
+        host = (urlparse(site['origin']).hostname or '').lower()
+        repo = site['repository'].split('/')[-1]
+        expected = ('/' + repo) if host.endswith('.github.io') and repo.lower() != host else ''
+        if site['base_path'] != expected:
+            raise ValueError('Caminho base incompatível com o GitHub Pages. Ajuste o caminho no Site, salve e prepare novamente.')
     if site['removed']:
         raise ValueError('Site ou Edição retirados ou incompatíveis.')
     data = new_project()
@@ -431,6 +475,11 @@ def build_native_edition(source, destination):
         ('nome', 'name'), ('autor', 'author'), ('descricao', 'description'),
         ('tema', 'theme'), ('origem', 'origin'), ('caminho_base', 'base_path'))}
     data['destino'] = {'tipo': site['destination'], 'repositorio': site['repository'], 'branch': site['branch']}
+    if 'community' in site:
+        community = site['community']
+        if set(community) != {'api', 'public_key', 'comments', 'reactions'}:
+            raise ValueError('Configuração pública de discussões incompatível.')
+        data['community'] = community
     items = payload['editions'] if protocol == 'inde.web.catalog' else [payload]
     if not isinstance(items, list) or len(items) > 100:
         raise ValueError('Catálogo inválido.')
@@ -464,6 +513,9 @@ def build_native_edition(source, destination):
     output = build(data, destination)
     package_public(output, Path(output).parent / 'site-publico.zip')
     save_json(Path(output).parent / 'previa.json', {'caminho_base': site['base_path']})
+    if protocol == 'inde.web.catalog' and site['destination'] == 'github':
+        save_json(Path(output).parent / 'github-destino.json',
+                  {'repositorio': site['repository'], 'branch': site['branch']})
     return {'site': str(output.resolve()), 'avisos': diagnostics}
 
 

@@ -1,3 +1,4 @@
+#include "object_native_ui.hpp"
 #include "inde/ui/author_diagnostics.hpp"
 #include "inde/ui/writing_workspace.hpp"
 
@@ -65,6 +66,8 @@ void WritingWorkspace::restore_editor_state(const project::Document &state, bool
   loading_editor_ = true;
   restoring_undo_ = true;
   current_document_ = state;
+  narrative_index_.reset();
+  refresh_narrative_sections();
   title_entry_.set_text(state.title);
   auto buffer = editor_.get_buffer();
   if (incremental) {
@@ -170,6 +173,7 @@ void WritingWorkspace::commit_undo_group() {
 }
 
 void WritingWorkspace::undo() try {
+  if(object_editor_ && object_editor_->object_history_context()){object_editor_->step_object_history(false);return;}
   require_completed_composition();
   flush_visibility_edits();
   if (!current_document_ || page_stack_.get_visible_child_name() != "editor")
@@ -188,6 +192,7 @@ void WritingWorkspace::undo() try {
 }
 
 void WritingWorkspace::redo() try {
+  if(object_editor_ && object_editor_->object_history_context()){object_editor_->step_object_history(true);return;}
   require_completed_composition();
   flush_visibility_edits();
   if (!current_document_ || page_stack_.get_visible_child_name() != "editor" ||
@@ -207,8 +212,9 @@ void WritingWorkspace::redo() try {
 }
 
 void WritingWorkspace::update_undo_actions() {
-  undo_button_.set_sensitive(edit_session_.can_undo());
-  redo_button_.set_sensitive(edit_session_.can_redo());
+  const bool object=object_editor_ && object_editor_->object_history_context();
+  undo_button_.set_sensitive(object?object_editor_->can_undo_object(false):edit_session_.can_undo());
+  redo_button_.set_sensitive(object?object_editor_->can_undo_object(true):edit_session_.can_redo());
 }
 
 void WritingWorkspace::update_editor_status() {

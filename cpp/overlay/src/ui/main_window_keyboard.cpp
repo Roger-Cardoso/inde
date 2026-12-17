@@ -5,7 +5,7 @@ namespace inde::ui {
 void MainWindow::setup_keyboard() {
   header_.pack_end(commands_button_);
   set_accessible_label(commands_button_, "Buscar comandos — Ctrl+Shift+P");
-  keyboard_ = std::make_unique<KeyboardCommands>(*this, commands_button_,
+  keyboard_ = std::make_unique<KeyboardCommands>(*this, header_,
       [this] { return bool(file_task_) || modal_host_.has_dialog() || writing_workspace_.composing_input() || comic_workspace_.composing_input(); },
       [this](const std::string &message) { status_bar_.set_text(message); });
   auto any = [](Gtk::Widget *) { return true; };
@@ -25,6 +25,8 @@ void MainWindow::setup_keyboard() {
   action("new-project", "Novo projeto", "Projeto", "<Control>n");
   action("open-project", "Abrir projeto…", "Projeto", "<Control>o");
   action("open-project-file", "Abrir arquivo único .inde…", "Projeto", "<Control><Alt>o");
+  action("import-project-directory", "Importar projeto antigo em pasta…", "Projeto", "<Control><Alt>i");
+  action("project-file-recovery", "Áreas de recuperação…", "Projeto", "<Control><Alt>r", project);
   action("new-project-file", "Novo arquivo único .inde…", "Projeto", "<Control><Alt>n");
   action("project-file-history", "Estados do arquivo único…", "Projeto", "<Control><Alt>h", [this]{return project_file_ ? std::string{} : std::string("Abra um arquivo único primeiro.");});
   action("copy-project-file", "Salvar cópia em arquivo único…", "Projeto", "<Control><Alt>s", project);

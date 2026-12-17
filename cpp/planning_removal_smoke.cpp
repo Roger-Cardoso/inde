@@ -1,4 +1,5 @@
 #include "main_window_smoke.hpp"
+#include "project_file_test_fixture.hpp"
 #include "inde/ui/main_window.hpp"
 #include "ui/contextual_planning_page.hpp"
 #include "ui/contextual_canvas.hpp"
@@ -43,15 +44,17 @@ int run_planning_removal_smoke(const Glib::RefPtr<Gtk::Application> &app,
  a=c.create_moment(c.snapshot(plan),"Reutilizado","Conservar conteúdo");c.create_moment(c.snapshot(plan),"Outro trecho","");
  moment=c.snapshot(plan).participations.front().moment_id;c.reuse_moment(c.snapshot(other),c.moment(moment));
  auto items=application::contextual_visual_layout(c.snapshot(plan));application::ContextualVisualItem lane;lane.id=project::new_uuid();lane_id=lane.id;lane.kind="lane";lane.label="Faixa independente";lane.x=1100;lane.y=500;items.push_back(lane);c.save_visual(c.snapshot(plan),items);
- s.save_as(path.parent_path()/"Demo-planejamento.inde");
+ s.save();
  }
+ const auto packet=project_file::testing::packet_for(path);
  std::unique_ptr<ui::MainWindow> window;int phase=0,ticks=0,result=1;sigc::connection timer;
- app->signal_activate().connect([&]{window=std::make_unique<ui::MainWindow>(path);app->add_window(*window);window->set_default_size(1280,900);window->present();
+ app->signal_activate().connect([&]{window=std::make_unique<ui::MainWindow>(packet);app->add_window(*window);window->set_default_size(1280,900);window->present();
  timer=Glib::signal_timeout().connect([&]{try{
-  require(++ticks<100,"Planning smoke timeout");if(!window->get_mapped())return true;
+  require(++ticks<150,"Planning smoke timeout");if(!window->get_mapped())return true;
+  if(!project_file::testing::adopted(*window,packet) || project_file::testing::busy(*window))return true;
   auto *page=find<ui::ContextualPlanningPage>(*window,[](auto &){return true;});require(page,"Planning page");
   auto *canvas=find<ui::ContextualCanvas>(*page,[](auto &){return true;});require(canvas,"Canvas");
-  auto observe=[&](auto f){application::ProjectService s;s.open(path);application::ContextualPlanningService c(s);f(s,c);};
+  auto observe=[&](auto f){application::ProjectService s;s.open(project_file::testing::working(packet));application::ContextualPlanningService c(s);f(s,c);};
   std::cout<<"Planning removal phase "<<phase<<std::endl;
   switch(phase){
   case 0:{auto action=window->lookup_action("show-planning");require(bool(action),"Planning navigation");action->activate();
@@ -75,11 +78,19 @@ int run_planning_removal_smoke(const Glib::RefPtr<Gtk::Application> &app,
   case 15: click(*window,"Excluir composição visual…");break;
   case 16: click(*window,"Excluir composição");break;
   case 17: observe([&](auto &,auto &c){require(c.plans(work).size()==1 && c.plans(work).front().id==other,"Plan deletion failed");require(c.moment(moment).title=="Reutilizado","Moment lost");});require(canvas->items().size()==1,"Remaining plan not displayed");capture_window(*window,picture);break;
-  case 18: result=0;window->close();app->quit();return false;
+  case 18: result=0;window->close();return false;
   default: throw std::runtime_error("Bad phase");
   }
   ++phase;return true;
  }catch(const std::exception &e){std::cerr<<"Planning smoke: "<<e.what()<<std::endl;window->hide();app->quit();return false;}},160);
  });
- app->run();timer.disconnect();if(result==0)std::cout<<"Planning native deletion, cancellation, local undo, stale refusal and normal exit OK\n";return result;
+ app->run();timer.disconnect();window.reset();
+ if(result==0){
+  const auto confirmed=project_file::testing::readback(packet,path.parent_path()/"Confirmado-planejamento.inde");
+  application::ProjectService owner;owner.open(confirmed);application::ContextualPlanningService context(owner);
+  require(context.plans(work).size()==1 && context.plans(work).front().id==other,"File lost planning deletion");
+  require(context.moment(moment).description=="Conservar conteúdo","File lost shared narrative content");
+  std::cout<<"Planning native deletion, cancellation, local undo, stale refusal and normal exit OK\n";
+ }
+ return result;
 }

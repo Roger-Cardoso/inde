@@ -5,3 +5,22 @@ demo-*/
 perfil-*/
 fontes/inde-schema28/
 fontes/inde-integrado-schema37/
+
+# Local authorial data, execution profiles, generated evidence and distributions.
+/comentarios-privados.json
+/demonstracoes/
+/prototipos/
+/fontes/previsao-tatoeba-*/
+/docs/validacao/evidencias-*/
+/docs/validacao/testes-graficos-*/
+/entregas/*
+!/entregas/Implementacao-e-Reparo-IR01/
+/entregas/Implementacao-e-Reparo-IR01/*
+!/entregas/Implementacao-e-Reparo-IR01/demonstracao/
+/entregas/Implementacao-e-Reparo-IR01/demonstracao/testes/
+# Large mandatory runtime assets are restored from the checksummed release.
+/recursos/cartografia-referencia/mapas/*/dist/
+/recursos/cartografia-referencia/mapas/*/source/
+/recursos/cartografia-referencia/mapas/*/data/
+/recursos/cartografia-referencia/mapas/*/vendor/
+/entregas/Implementacao-e-Reparo-IR01/demonstracao/fonte-*.inde/

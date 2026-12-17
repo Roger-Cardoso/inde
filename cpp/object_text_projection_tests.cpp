@@ -1,6 +1,7 @@
 #include "object_text_projection.hpp"
 #include <iostream>
 #include <stdexcept>
+#include <chrono>
 namespace {
 void need(bool ok, const char *why) {
   if (!ok)
@@ -131,6 +132,19 @@ int main() try {
     need(selected->get_text()=="abc\ndef" && view.get_buffer()->get_text()=="abc" &&
              !view.pending_input(),
          "Refused replacement left unaccepted local text in the retained viewport");
+  }
+  {
+    auto buffer=Gtk::TextBuffer::create();std::string body;
+    for(int i=0;i<80;++i)body+="Lia atravessou a ponte antes do sino. ";
+    buffer->set_text(body);
+    inde::ui::ObjectTextProjection view(buffer,0,buffer->get_char_count());view.set_wrap_mode(Gtk::WrapMode::WORD_CHAR);
+    auto large=buffer->create_tag("large-layout");large->property_size_points()=18;buffer->apply_tag(large,buffer->begin(),buffer->end());view.set_paragraph_line_height(1.6f);
+    Gtk::Window window;Gtk::ScrolledWindow scroll,host;Gtk::Box sheet(Gtk::Orientation::VERTICAL);host.set_policy(Gtk::PolicyType::NEVER,Gtk::PolicyType::NEVER);host.set_propagate_natural_height(true);host.set_min_content_height(32);host.set_child(view);sheet.append(host);scroll.set_policy(Gtk::PolicyType::NEVER,Gtk::PolicyType::AUTOMATIC);scroll.set_child(sheet);window.set_child(scroll);window.set_default_size(600,360);window.present();
+    const auto settle=[&]{const auto until=std::chrono::steady_clock::now()+std::chrono::milliseconds(600);while(std::chrono::steady_clock::now()<until){drain();g_usleep(10000);}};
+    settle();Gdk::Rectangle end;view.get_iter_location(view.get_buffer()->end(),end);need(view.get_height()>=end.get_y()+end.get_height(),"Long paragraph was vertically clipped");const auto wide=view.get_height();
+    window.set_default_size(360,360);settle();view.get_iter_location(view.get_buffer()->end(),end);need(view.get_height()>=end.get_y()+end.get_height(),"Reflow clipped the last line");need(view.get_height()>wide,"Narrower layout did not grow the paragraph");
+    buffer->insert(buffer->end(),body);view.set_interval(0,buffer->get_char_count());settle();view.get_iter_location(view.get_buffer()->end(),end);need(view.get_height()>=end.get_y()+end.get_height(),"Typing clipped the grown paragraph");need(view.get_vadjustment()->get_value()<1,"Paragraph retained a hidden local scroll");
+    window.hide();window.present();settle();view.get_iter_location(view.get_buffer()->end(),end);need(view.get_height()>=end.get_y()+end.get_height(),"Remapping clipped the paragraph");window.hide();host.unset_child();scroll.unset_child();window.unset_child();
   }
   std::cout << "shared text projection: Unicode, guarded edits, stale refusal, "
                "formatting, visibility, busy and neighbor offsets OK\n";

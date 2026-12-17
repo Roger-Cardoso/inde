@@ -1,11 +1,13 @@
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
 #include <vector>
 
 namespace inde::objects::formula {
+using EntityResolver = std::function<std::optional<std::string>(const std::string &,const std::string &)>;
 // Names are immutable ASCII identifiers in this first profile. References bind
 // names to persistent object IDs; neither layout nor cell coordinates bind
 // data.
@@ -38,16 +40,16 @@ struct Result {
 void validate(const std::vector<Record> &);
 void bind(Record &, const std::vector<Record> &);
 [[nodiscard]] std::map<std::string, Result>
-evaluate(const std::vector<Record> &);
+evaluate(const std::vector<Record> &, EntityResolver = {});
 // Explicit, simultaneous assignments from one pre-state. All affected results
 // must remain valid. Returns a candidate; the caller persists it atomically.
 [[nodiscard]] std::vector<Record> execute(const std::vector<Record> &,
-                                          const std::string &id);
+                                          const std::string &id, EntityResolver = {});
 namespace rich {
 void validate(const std::vector<Record> &);
 void bind(Record &, const std::vector<Record> &);
-std::map<std::string, Result> evaluate(const std::vector<Record> &);
-std::vector<Record> execute(const std::vector<Record> &, const std::string &);
+std::map<std::string, Result> evaluate(const std::vector<Record> &, EntityResolver = {});
+std::vector<Record> execute(const std::vector<Record> &, const std::string &, EntityResolver = {});
 void reset(Record &, const std::string &);
 void materialize_legacy(Record &);
 } // namespace rich

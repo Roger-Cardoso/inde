@@ -90,7 +90,7 @@ ModalOverlayHost::ModalOverlayHost() {
           return false;
         if(auto *window=dynamic_cast<Gtk::Window *>(get_root()))
           for(auto *focus=window->get_focus();focus;focus=focus->get_parent())
-            if(GTK_IS_POPOVER(focus->gobj()) || g_object_get_data(G_OBJECT(focus->gobj()),"inde-preedit-active"))return false;
+            if(GTK_IS_POPOVER(focus->gobj()) || g_object_get_data(G_OBJECT(focus->gobj()),"inde-preedit-active") || (keyval==GDK_KEY_Escape && g_object_get_data(G_OBJECT(focus->gobj()),"inde-inline-choice-open")))return false;
         const auto mask=static_cast<unsigned>(modifiers)&(GDK_CONTROL_MASK|GDK_SHIFT_MASK|GDK_ALT_MASK|GDK_SUPER_MASK|GDK_META_MASK|GDK_HYPER_MASK);
         if((keyval==GDK_KEY_Return || keyval==GDK_KEY_KP_Enter) && mask==GDK_CONTROL_MASK && primary_response_!=Gtk::ResponseType::NONE) {
           respond(primary_response_,active_token_);return true;

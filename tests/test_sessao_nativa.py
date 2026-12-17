@@ -59,13 +59,22 @@ class NativeSessionTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256((output / name).read_bytes()).hexdigest(), expected)
 
     def test_removed_or_incompatible_edition_is_refused(self):
-        data = deepcopy(self.payload)
-        data['edition']['removed'] = True
-        path = self.root / 'retirada.json'
-        path.write_text(json.dumps(data))
-        with self.assertRaisesRegex(ValueError, 'retirados'):
-            pub.build_native_edition(path, self.root / 'refused/site')
-        self.assertFalse((self.root / 'refused/site').exists())
+        # The native projector validates removal and source bindings together;
+        # the historical Python path reports removal separately. Both must
+        # refuse before creating any public output.
+        for field, value in [('removed', True), ('site_id', 'site-incompativel'),
+                             ('work_id', 'obra-incompativel'),
+                             ('structure_id', 'estrutura-incompativel')]:
+            with self.subTest(field=field):
+                data = deepcopy(self.payload)
+                data['edition'][field] = value
+                path = self.root / (field + '.json')
+                path.write_text(json.dumps(data))
+                destination = self.root / ('refused-' + field) / 'site'
+                with self.assertRaisesRegex(
+                        ValueError, 'retirados|fontes não correspondem à Edição'):
+                    pub.build_native_edition(path, destination)
+                self.assertFalse(destination.exists())
 
 
 if __name__ == '__main__':

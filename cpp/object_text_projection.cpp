@@ -22,6 +22,12 @@ ObjectTextProjection::ObjectTextProjection(
       [this](const Gtk::TextIter &at, const Glib::ustring &value, int) {
         if (reflecting_)
           return;
+        if (scoped_insert) {
+          scoped_insert(value.raw());
+          g_signal_stop_emission_by_name(get_buffer()->gobj(), "insert-text");
+          schedule();
+          return;
+        }
         if (cross_edit_ || begin_cross_edit())
           return;
         if (!ready()) {
@@ -41,6 +47,10 @@ ObjectTextProjection::ObjectTextProjection(
       [this](const Gtk::TextIter &a, const Gtk::TextIter &b) {
         if (reflecting_)
           return;
+        if (scoped_insert) {
+          g_signal_stop_emission_by_name(get_buffer()->gobj(), "delete-range");
+          return;
+        }
         if (cross_edit_ || begin_cross_edit())
           return;
         if (!ready()) {
@@ -62,20 +72,33 @@ ObjectTextProjection::ObjectTextProjection(
         if (!reflecting_ && !cross_edit_ && is_focus())
           select_source();
       }));
-  connections_.push_back(
-      source_->signal_changed().connect([this] { content_dirty_ = true; schedule(); }));
+  // Invalidate only viewports touched by the edit. GtkTextMarks move the
+  // unaffected boundaries themselves; copying every paragraph per keypress
+  // adds work proportional to the entire manuscript.
+  connections_.push_back(source_->signal_insert().connect(
+      [this](const Gtk::TextIter &at,const Glib::ustring &,int){
+        if(at.get_offset()>=start() && at.get_offset()<=end()){content_dirty_=true;schedule();}
+      },false));
+  connections_.push_back(source_->signal_erase().connect(
+      [this](const Gtk::TextIter &a,const Gtk::TextIter &b){
+        if(a.get_offset()<=end() && b.get_offset()>=start()){content_dirty_=true;schedule();}
+      },false));
   connections_.push_back(source_->signal_mark_set().connect(
       [this](const Gtk::TextIter &, const Glib::RefPtr<Gtk::TextMark> &mark) {
-        if (mark == source_->get_insert() ||
-            mark == source_->get_selection_bound())
-          schedule();
+        if (mark == source_->get_insert() || mark == source_->get_selection_bound()) {
+          const auto local=get_buffer();const int a=start(),length=end()-a;
+          const int cursor=std::clamp(source_->get_iter_at_mark(source_->get_insert()).get_offset()-a,0,length);
+          const int bound=std::clamp(source_->get_iter_at_mark(source_->get_selection_bound()).get_offset()-a,0,length);
+          if(local->get_iter_at_mark(local->get_insert()).get_offset()!=cursor ||
+             local->get_iter_at_mark(local->get_selection_bound()).get_offset()!=bound)schedule();
+        }
       }));
   connections_.push_back(source_->signal_apply_tag().connect(
-      [this](const Glib::RefPtr<Gtk::TextTag> &, const Gtk::TextIter &,
-             const Gtk::TextIter &) { tags_dirty_ = true; schedule(); }));
+      [this](const Glib::RefPtr<Gtk::TextTag> &, const Gtk::TextIter &a,
+             const Gtk::TextIter &b) { if(a.get_offset()<=end() && b.get_offset()>=start()){tags_dirty_=true;schedule();} }));
   connections_.push_back(source_->signal_remove_tag().connect(
-      [this](const Glib::RefPtr<Gtk::TextTag> &, const Gtk::TextIter &,
-             const Gtk::TextIter &) { tags_dirty_ = true; schedule(); }));
+      [this](const Glib::RefPtr<Gtk::TextTag> &, const Gtk::TextIter &a,
+             const Gtk::TextIter &b) { if(a.get_offset()<=end() && b.get_offset()>=start()){tags_dirty_=true;schedule();} }));
   auto focus = Gtk::EventControllerFocus::create();
   focus->signal_enter().connect([this] {
     if (!reflecting_ && !cross_edit_)
@@ -98,6 +121,8 @@ ObjectTextProjection::ObjectTextProjection(
         if ((mods & (Gdk::ModifierType::CONTROL_MASK |
                      Gdk::ModifierType::ALT_MASK)) != Gdk::ModifierType{})
           return false;
+        if (scoped_insert)
+          return false; // Its empty local field never erases/navigates source prose.
         if (!local->get_has_selection() &&
             ((key == GDK_KEY_BackSpace && cursor == 0 && start() > 0) ||
              (key == GDK_KEY_Delete && cursor == local->get_char_count() &&
@@ -140,12 +165,15 @@ ObjectTextProjection::ObjectTextProjection(
                    this);
 }
 ObjectTextProjection::~ObjectTextProjection() {
+  fit_pending_.disconnect();
+  prediction_popup.reset();
   if (preedit_handler_ && gobj() && g_signal_handler_is_connected(gobj(), preedit_handler_))
     g_signal_handler_disconnect(gobj(), preedit_handler_);
   pending_.disconnect();
   cross_pending_.disconnect();
   for (auto &connection : connections_)
     connection.disconnect();
+  if(paragraph_line_height_)source_->get_tag_table()->remove(paragraph_line_height_);
   restore_primary_registration();
   source_->delete_mark(start_);
   source_->delete_mark(end_);
@@ -177,6 +205,7 @@ void ObjectTextProjection::size_allocate_vfunc(int width, int height,
   layout_width_ = width;
   layout_height_ = height;
   Gtk::TextView::size_allocate_vfunc(width, height, baseline);
+  if(changed)fit_content_later();
   if (changed && layout_changed)
     layout_changed();
 }
@@ -207,6 +236,10 @@ void ObjectTextProjection::schedule() {
   }, Glib::PRIORITY_HIGH_IDLE);
 }
 void ObjectTextProjection::select_source() {
+  // Header-only input targets a section by ID. Its empty local caret must
+  // never overwrite the canonical caret established by the accepted edit.
+  if (scoped_insert)
+    return;
   const auto local = get_buffer();
   const int a =
       start() + local->get_iter_at_mark(local->get_insert()).get_offset();
@@ -218,6 +251,11 @@ void ObjectTextProjection::select_source() {
     source_->select_range(source_->get_iter_at_offset(a),
                           source_->get_iter_at_offset(b));
 }
+void ObjectTextProjection::set_paragraph_line_height(float factor) {
+  if(!paragraph_line_height_){paragraph_line_height_=Gtk::TextTag::create();get_buffer()->get_tag_table()->add(paragraph_line_height_);}
+  paragraph_line_height_->property_line_height()=factor;
+  tags_dirty_=true;refresh();
+}
 void ObjectTextProjection::refresh() {
   // Resetting selection during preedit makes GtkTextView reset its IM
   // context. Keep provisional text owned by GTK until it commits/cancels.
@@ -227,7 +265,7 @@ void ObjectTextProjection::refresh() {
   const auto local = get_buffer();
   const int a = start(), b = end();
   if (content_dirty_) {
-    const auto text = source_->get_text(source_->get_iter_at_offset(a),
+    const auto text = scoped_insert?Glib::ustring{}:source_->get_text(source_->get_iter_at_offset(a),
                                         source_->get_iter_at_offset(b));
     if (text != local->get_text()) {
       local->set_text(text);
@@ -251,19 +289,21 @@ void ObjectTextProjection::refresh() {
                          local->get_iter_at_offset(stop - a));
       i = stop;
     }
+    if(paragraph_line_height_)local->apply_tag(paragraph_line_height_,local->begin(),local->end());
     tags_dirty_ = false;
   }
   const int cursor =
       source_->get_iter_at_mark(source_->get_insert()).get_offset();
   const int bound =
       source_->get_iter_at_mark(source_->get_selection_bound()).get_offset();
-  const int local_cursor = std::clamp(cursor - a, 0, b - a);
-  const int local_bound = std::clamp(bound - a, 0, b - a);
+  const int local_cursor = scoped_insert?0:std::clamp(cursor - a, 0, b - a);
+  const int local_bound = scoped_insert?0:std::clamp(bound - a, 0, b - a);
   if (local->get_iter_at_mark(local->get_insert()).get_offset() != local_cursor ||
       local->get_iter_at_mark(local->get_selection_bound()).get_offset() != local_bound)
     local->select_range(local->get_iter_at_offset(local_cursor),
                         local->get_iter_at_offset(local_bound));
   reflecting_ = false;
+  fit_content_later();
 }
 void ObjectTextProjection::set_interval(int a, int b) {
   if (a < 0 || b < a || b > source_->get_char_count())
@@ -274,6 +314,20 @@ void ObjectTextProjection::set_interval(int a, int b) {
     content_dirty_ = tags_dirty_ = true;
   }
   refresh();
+}
+void ObjectTextProjection::fit_content_later() {
+  if(fit_pending_.connected())return;
+  fit_pending_=Glib::signal_idle().connect(sigc::track_object([this] {
+    fit_pending_.disconnect();
+    if(!get_mapped() || get_width()<2)return false;
+    Gdk::Rectangle last;
+    get_iter_location(get_buffer()->end(),last);
+    const int required=std::max(32,last.get_y()+last.get_height()+get_top_margin()+get_bottom_margin());
+    int width{},height{};get_size_request(width,height);
+    if(required!=height)set_size_request(-1,required);
+    if(auto adjustment=get_vadjustment())adjustment->set_value(0);
+    return false;
+  },*this));
 }
 bool ObjectTextProjection::begin_cross_edit() {
   Gtk::TextIter a, b;

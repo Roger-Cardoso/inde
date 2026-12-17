@@ -5,13 +5,42 @@
 - [Arquitetura](arquitetura/) com contratos, decisões de integração e otimização.
 - [Validação](validacao/) com os resultados registrados e o escopo de cada entrega.
 
+## Editor integrado
+
+- [EDITOR-06: abas consolidadas e Arquivo sem duplicatas](arquitetura/EDITOR-CONSOLIDACAO-06.md), [validação](validacao/VALIDACAO-EDITOR-CONSOLIDACAO-06.md).
+
+- [INL-01: comandos in-line no popup da folha](arquitetura/COMANDOS-INLINE-POPUP-01.md), [validação](validacao/VALIDACAO-COMANDOS-INLINE-POPUP-01.md).
+
+- [PREV-03: vocabulário offline e vínculos navegáveis](arquitetura/PREVISOES-VOCABULARIO-VINCULOS-03.md), [validação](validacao/VALIDACAO-PREVISOES-VOCABULARIO-VINCULOS-03.md).
+
+- [EDITOR-02: seções e reordenação em todas as especialidades](arquitetura/EDITOR-VISTAS-COMPARTILHADAS-02.md), [roteiro](roteiros/EDITOR-VISTAS-COMPARTILHADAS-02.md) e [validação](validacao/VALIDACAO-EDITOR-VISTAS-COMPARTILHADAS-02.md).
+- [Faixa de instrumentos e temas — EDITOR-01](arquitetura/EDITOR-FAIXA-E-TEMAS-01.md), [roteiro](roteiros/EDITOR-FAIXA-E-TEMAS-01.md), [validação](validacao/VALIDACAO-EDITOR-FAIXA-E-TEMAS-01.md).
+
 ## Fase 5 antecipada — arquivo de projeto
 
+- [SN-08: posições independentes e reordenação interna de seções](arquitetura/SECOES-NARRATIVAS-SN-08-POSICOES.md), [validação](validacao/VALIDACAO-SECOES-SN-08-POSICOES.md).
+- [SN-07: vazio próprio ao mover o último bloco da seção](arquitetura/SECOES-NARRATIVAS-SN-07-RESERVA-VAZIA.md), [roteiro](roteiros/SECOES-NARRATIVAS-SN-07.md), [validação](validacao/VALIDACAO-SECOES-SN-07-RESERVA-VAZIA.md).
+- [SN-06: pais sem prosa e escrita nos cabeçalhos vazios](arquitetura/SECOES-NARRATIVAS-SN-06-CABECALHOS.md), [roteiro](roteiros/SECOES-NARRATIVAS-SN-06.md), [validação](validacao/VALIDACAO-SECOES-SN-06-CABECALHOS.md).
+- [SN-05: Alt+↓ permite deixar a seção no fim do documento](arquitetura/SECOES-NARRATIVAS-SN-05-LIMITE-FINAL.md), [roteiro](roteiros/SECOES-NARRATIVAS-SN-05.md), [validação](validacao/VALIDACAO-SECOES-SN-05-LIMITE-FINAL.md).
+- [SN-04: movimento após remover subseções, foco e árvore direta](arquitetura/SECOES-NARRATIVAS-SN-04-CORRECOES.md), [roteiro](roteiros/SECOES-NARRATIVAS-SN-04.md), [validação](validacao/VALIDACAO-SECOES-SN-04-CORRECOES.md).
+- [Cabeçalhos compactos e herança por edição](arquitetura/SECOES-NARRATIVAS-SN-01-COMPACTO.md), [validação](validacao/VALIDACAO-SECOES-SN-01-COMPACTO.md).
+- [Fluxo de Seções Narrativas pela escrita](arquitetura/SECOES-NARRATIVAS-SN-01-ESCRITA.md), [validação](validacao/VALIDACAO-SECOES-SN-01-ESCRITA.md).
+- [Correção visual da SN-01: cabeçalhos, árvore e contexto na folha](arquitetura/SECOES-NARRATIVAS-SN-01-VISUAL.md).
+- [Seções Narrativas SN-01: contexto livre permanente na folha nativa](arquitetura/SECOES-NARRATIVAS-SN-01.md), [roteiro](roteiros/SECOES-NARRATIVAS-SN-01.md), [validação](validacao/VALIDACAO-SECOES-SN-01.md).
+- [P5-D9: arquivo único como único salvamento, importação preservada e áreas de recuperação](arquitetura/ARQUIVO-UNICO-P5-D9.md), [roteiro](roteiros/ARQUIVO-UNICO-P5-D9.md), [validação](validacao/VALIDACAO-P5-D9.md).
+- [P5-D8: consolidação gráfica do arquivo único e Comic](arquitetura/ARQUIVO-UNICO-P5-D8.md), [roteiro](roteiros/ARQUIVO-UNICO-P5-D8.md), [validação](validacao/VALIDACAO-P5-D8.md).
+- [Bateria final de 50 testes gráficos do arquivo único — 10/12/2026](validacao/evidencias-p5-d9/gtk-entrega/resultado.md). [Registro anterior](validacao/testes-graficos-inde-50/resultado.md).
+- [P5-D7: recibo textual de recuperação no trabalhador](arquitetura/ARQUIVO-UNICO-P5-D7.md), [roteiro](roteiros/ARQUIVO-UNICO-P5-D7.md), [validação](validacao/VALIDACAO-P5-D7.md).
+- [P5-D6: carregamento nativo preparado e restauração validada antes da publicação](arquitetura/ARQUIVO-UNICO-P5-D6.md), [roteiro](roteiros/ARQUIVO-UNICO-P5-D6.md), [validação](validacao/VALIDACAO-P5-D6.md).
+- [P5-D5: contexto e manifesto no trabalhador](arquitetura/ARQUIVO-UNICO-P5-D5.md), [roteiro](roteiros/ARQUIVO-UNICO-P5-D5.md), [validação](validacao/VALIDACAO-P5-D5.md).
+- [P5-D4: preparação de Comic no trabalhador do arquivo](arquitetura/ARQUIVO-UNICO-P5-D4.md), [roteiro](roteiros/ARQUIVO-UNICO-P5-D4.md), [validação e pendência GTK](validacao/VALIDACAO-P5-D4.md).
+- [Rigor para próximos distribuíveis e instaladores](arquitetura/REQUISITOS-DISTRIBUICAO.md); sem ativação na cópia de teste.
+- [Integração .inde com o desktop Linux](arquitetura/ARQUIVO-UNICO-P5-DESKTOP.md), [ativação e instalação](guias/ARQUIVOS-INDE-NO-LINUX.md), [validação](validacao/VALIDACAO-P5-DESKTOP.md).
 - [P5-D3: preparação nativa, escritores e objetos](arquitetura/ARQUIVO-UNICO-P5-D3.md), [demonstração](roteiros/ARQUIVO-UNICO-P5-D3.md), [validação](validacao/VALIDACAO-P5-D3.md).
 - [P5-D2: lote combinado de abertura, criação, cópias e histórico](arquitetura/ARQUIVO-UNICO-P5-D2.md), [demonstração](roteiros/ARQUIVO-UNICO-P5-D2.md), [validação](validacao/VALIDACAO-P5-D2.md).
 - [P5-D1: confirmação em segundo plano, cancelamento e saída](arquitetura/ARQUIVO-UNICO-P5-D1.md), [demonstração](roteiros/ARQUIVO-UNICO-P5-D1.md), [validação](validacao/VALIDACAO-P5-D1.md).
 
-D1 sucede o aceite informado do teste C. Os manifestos A/B/C representam os cortes históricos; o manifesto D1 corresponde às fontes atuais.
+D1 sucede o aceite informado do teste C. Os manifestos A–D3 representam as revisões históricas identificadas em suas validações; não são manifestos dos arquivos modificados pelo corte de desktop.
 
 - [P5-C: confirmação e histórico por blocos](arquitetura/ARQUIVO-UNICO-P5-C.md), [demonstração e comparação](roteiros/ARQUIVO-UNICO-P5-C.md), [validação](validacao/VALIDACAO-P5-C.md).
 
@@ -47,6 +76,10 @@ A prioridade é governada pela reconciliação abaixo. Após autorização expre
 - [Contrato de Fórmula](arquitetura/FORMULAS-OBJ-01.md) e [validação P2-D](validacao/VALIDACAO-OBJ-01-P2D.md).
 - [Abrir e experimentar P2-C — recuperação e ordem textual](../tools/obj01-pilot/P2C.md).
 - [Implementação P2-C](arquitetura/P2C-DOCUMENTO-COMPOSTO-OBJ-01.md) e [validação](validacao/VALIDACAO-OBJ-01-P2C.md).
+- [Comentários em outra instalação Linux: candidato e conferência local](guias/SERVICOS-CLOUDFLARE-NO-LINUX.md).
+- [Publicação de composição por objetos: contrato e privacidade](arquitetura/PUBLICACAO-COMPOSICAO-OBJETOS.md).
+- [Validação e demo de publicação composta](validacao/VALIDACAO-PUBLICACAO-OBJETOS-2026-12-04.md).
+- [Validação do gerenciador no pacote extraído](validacao/VALIDACAO-PORTABILIDADE-SERVICOS-2026-12-04.md).
 - [Abrir e experimentar P2-B — tabela e desfazer/refazer](../tools/obj01-pilot/P2B.md).
 - [Validação de P2-B](validacao/VALIDACAO-OBJ-01-P2B.md).
 - [Abrir e experimentar P2-A](../tools/obj01-pilot/README.md).
@@ -77,3 +110,29 @@ A prioridade é governada pela reconciliação abaixo. Após autorização expre
 
 - [Armazenamento durável de checkpoints em laboratório](arquitetura/ARMAZENAMENTO-RECOVERY-OBJ-01.md).
 - [Validação do armazenamento](validacao/VALIDACAO-OBJ-01-ARMAZENAMENTO.md).
+
+- [Conexão e publicação GitHub nativas](arquitetura/PUBLICACAO-GITHUB-NATIVA.md), [cadastro da App](guias/CADASTRO-GITHUB-APP-INDE.md) e [validação focal](validacao/VALIDACAO-GITHUB-NATIVO-2026-12-04.md).
+
+- [Ordem de leitura, percursos e Projeção narrativa](arquitetura/PLANEJAMENTO-PERCURSOS-PROJECAO.md), [validação e demo](validacao/VALIDACAO-PLANEJAMENTO-VISUAL-2026-12-05.md).
+
+- [Arrasto dos marcos na face do trecho e simplificação do overlay](validacao/VALIDACAO-MARCOS-NA-FACE-2026-12-05.md).
+- [Publicação de novel e comic na mesma Obra](arquitetura/PUBLICACAO-NOVEL-COMIC.md), [diagnóstico dos endereços e validação](validacao/VALIDACAO-SITES-MISTOS-2026-12-05.md) e [matriz dos 50 testes](validacao/MATRIZ-SITES-50-2026-12-05.md).
+- [Mapas internos obrigatórios e tradução semântica para o leitor](arquitetura/CARTOGRAFIA-INTERNA-E-LEITURA-SEMANTICA.md) e [validação focal](validacao/VALIDACAO-MAPAS-SEMANTICA-2026-12-05.md).
+
+## EDITOR-03 — composição e organizações
+
+- [Arquitetura e limites](arquitetura/EDITOR-COMPOSICAO-03.md)
+- [Roteiro de teste](roteiros/EDITOR-COMPOSICAO-03.md)
+- [Validação](validacao/VALIDACAO-EDITOR-COMPOSICAO-03.md)
+
+## EDITOR-04 — marcações, identidades e ajuda contextual
+
+- [Arquitetura e limites](arquitetura/EDITOR-MARCACOES-04.md)
+- [Roteiro de teste nativo](roteiros/EDITOR-MARCACOES-04.md)
+- [Validação e entrega](validacao/VALIDACAO-EDITOR-MARCACOES-04.md)
+
+## EDITOR-05 — fluidez e continuidade da folha
+
+- [Contratos e otimizações](arquitetura/EDITOR-PERFORMANCE-05.md)
+- [Roteiro de teste](roteiros/EDITOR-PERFORMANCE-05.md)
+- [Validação e entrega](validacao/VALIDACAO-EDITOR-PERFORMANCE-05.md)

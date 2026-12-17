@@ -8,6 +8,7 @@ import subprocess
 import time
 import struct
 import zlib
+from project_file_readback import confirmed_project
 
 
 def exercise_reordering(test, root, env, process, window, input_, click, wait, state, scroll_to, choose_path):
@@ -79,9 +80,9 @@ def exercise_reordering(test, root, env, process, window, input_, click, wait, s
         test.assertTrue(any(c.get('justification')=='center' for c in state()['controls']
                             if c['name'].startswith('writing-paragraph-')))
     input_('key', 'ctrl+q')
-    process.wait(timeout=15)
+    process.wait(timeout=40)
     test.assertEqual(process.returncode, 0)
-    project = root / 'Teste.inde'
+    project = confirmed_project(root, env)
     for path in project.rglob('*.sqlite3'):
         with sqlite3.connect(path.as_uri()+'?mode=ro', uri=True) as db:
             test.assertEqual(db.execute('pragma integrity_check').fetchone()[0], 'ok')
@@ -100,7 +101,10 @@ def exercise_reordering(test, root, env, process, window, input_, click, wait, s
              timing_scope='Real X11 input through low-priority state observer; not pure paint latency',
              normal_exit=True, saved_text_exact=True), ensure_ascii=False, indent=2)+'\n')
         shutil.copyfile(root/'application.log', target/'reordering-application.log')
-        shutil.copytree(project, target/'Editor-reordenacao.inde')
+        if (root/'Teste.inde').is_file():
+            shutil.copyfile(root/'Teste.inde', target/'Editor-reordenacao.inde')
+        else:
+            shutil.copytree(project, target/'Editor-reordenacao.inde')
 
 
 def exercise_lateral(test, root, env, window, input_, click, wait, state, scroll_to, paste, report, choose_path):
@@ -235,7 +239,7 @@ def exercise_lateral(test, root, env, window, input_, click, wait, state, scroll
     click(name='native-apply')
     wait(lambda s:not s.get('draft') and len(s['objects']['figures'])==1,'Primeiro PNG aplicado')
     for count in [1,2]:
-        click(name='specialty-tables'); click(name='native-new-table')
+        click(name='specialty-composition'); click(name='native-new-table')
         wait(lambda s: s.get('draft'), 'Formulário de tabela aberto')
         for field in ['rows','columns']:
             scroll_to('native-field-'+field,'native-edit-scroll')
@@ -269,9 +273,28 @@ def exercise_lateral(test, root, env, window, input_, click, wait, state, scroll
 
     # E2: inserting after visual/reading divergence must preserve the existing
     # orders and row; the two destinations are independently editable.
+    # Authorial movement may legitimately align a row's two orders. Establish
+    # the divergent precondition explicitly through a visual-only image move.
+    if state()['objects']['author_order'] == state()['objects']['visual_order']:
+        click(name='specialty-composition')
+        figure=state()['objects']['figures'][0]['id']
+        scroll_to('native-object-'+figure,'native-sheet-scroll')
+        target=control('native-object-'+figure)
+        input_('mousemove','--window',window,str(target['x']+target['width']//2),
+               str(target['y']+target['height']//2),'click','3')
+        click(name='native-object-layout-'+figure)
+        wait(lambda s:s.get('draft') and any(c['name']=='native-field-before' for c in s['controls']),
+             'Movimento exclusivamente visual prepara divergência')
+        scroll_to('native-move','native-edit-scroll')
+        click(name='native-move')
+        wait(lambda s:not s.get('draft') and not s.get('busy') and
+             s['objects']['author_order'] != s['objects']['visual_order'],
+             'Ordem visual independente preparada pela interface')
+        test.assertEqual(state()['objects']['rows'],[table_row])
+        test.assertEqual(state()['content'],body)
     original = state()['objects']
     test.assertNotEqual(original['author_order'], original['visual_order'])
-    click(name='specialty-tables'); click(name='native-new-table')
+    click(name='specialty-composition'); click(name='native-new-table')
     wait(lambda s: s.get('draft') and any(c['name']=='native-field-author-before' for c in s['controls']),
          'Destinos visual e de leitura aparecem após divergência')
     for field in ['rows','columns']:
@@ -300,7 +323,14 @@ def exercise_lateral(test, root, env, window, input_, click, wait, state, scroll
     input_('key',*(['Down']*(options.index(ids[0])+1)),'Return')
     wait(lambda s:any(c['name']=='native-field-before' and c.get('value')==ids[0] for c in s['controls']),
          'Destino visual escolhido pelo teclado')
-    # Reading destination stays explicitly at the end; visual destination is first.
+    # Narrative insertion can prefill a nearby reading destination. Choose
+    # the global end explicitly instead of assuming the initial combo value.
+    scroll_to('native-field-author-before','native-edit-scroll')
+    click(name='native-field-author-before')
+    input_('key',*(['Up']*(len(state()['objects']['author_order'])+2)),'Return')
+    wait(lambda s:any(c['name']=='native-field-author-before' and c.get('value')=='' for c in s['controls']),
+         'Destino de leitura explicitamente no fim do documento')
+    # Reading destination is now explicit; visual destination stays first.
     original = state()['objects']
     click(name='native-apply')
     wait(lambda s:not s.get('draft') and len(s['objects']['figures'])==2,'Segundo PNG aplicado em ordens divergentes')

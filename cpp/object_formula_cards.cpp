@@ -130,7 +130,9 @@ std::string normalize_lines(const std::string &source) {
 std::string compile(const V &model) {
   auto base = model.as_object();
   const bool current = base.erase("current") != 0;
-  const bool named = model.at("version").as_integer() == 2;
+  const auto version=model.at("version").as_integer();
+  if(version<1||version>3)fail();
+  const bool named = version >= 2;
   if (named)
     fields(V(base), {"version", "type", "label", "entry", "rules", "otherwise",
                      "title", "variable"});
@@ -152,19 +154,24 @@ std::string compile(const V &model) {
   if (rules.size() > 12)
     fail();
   std::string expression;
+  const auto test = [&](const V &condition) {
+    const auto op=text(condition.at("op"),16),raw=text(condition.at("value"));
+    if(type=="text"&&(op=="contains"||op=="starts"))return std::string(op=="contains"?"CONTEM":"COMECA_COM")+"("+variable+"; "+quote(raw)+")";
+    if(!comparisons.contains(op)||(type=="text"&&op!="eq"&&op!="ne"))fail();
+    return variable+" "+comparisons.at(op)+" "+(type=="number"?numeric(raw):quote(raw));
+  };
   for (const auto &rule : rules) {
-    fields(rule, {"op", "value", "text"});
-    const auto op = text(rule.at("op"), 16), raw = text(rule.at("value"));
     std::string condition;
-    if (type == "text" && (op == "contains" || op == "starts"))
-      condition = std::string(op == "contains" ? "CONTEM" : "COMECA_COM") +
-                  "(" + variable + "; " + quote(raw) + ")";
-    else {
-      if (!comparisons.contains(op) ||
-          (type == "text" && op != "eq" && op != "ne"))
-        fail();
-      condition = variable + " " + comparisons.at(op) + " " +
-                  (type == "number" ? numeric(raw) : quote(raw));
+    if(rule.as_object().contains("conditions")) {
+      if(version!=3)fail();
+      fields(rule,{"match","conditions","text"});
+      const auto mode=text(rule.at("match"),8);if(mode!="all"&&mode!="any")fail();
+      const auto &conditions=rule.at("conditions").as_array();if(conditions.empty()||conditions.size()>12)fail();
+      condition=mode=="all"?"E(":"OU(";
+      for(std::size_t i=0;i<conditions.size();++i){fields(conditions[i],{"op","value"});if(i)condition+="; ";condition+=test(conditions[i]);}
+      condition+=")";
+    } else {
+      fields(rule, {"op", "value", "text"});condition=test(rule);
     }
     expression +=
         "SE(" + condition + "; " + quote(text(rule.at("text"))) + "; ";
@@ -181,7 +188,7 @@ std::string compile(const V &model) {
     header.emplace("title", title);
     header.emplace("variable", variable);
   }
-  auto out = std::string(named ? "# INDE-CARDS-2 " : "# INDE-CARDS-1 ") +
+  auto out = std::string(version==3?"# INDE-CARDS-3 ":named ? "# INDE-CARDS-2 " : "# INDE-CARDS-1 ") +
              pilot::encode_json(V(header)) + "\ndeclara " + variable + " = " +
              value + assignment + "\nresultado " + expression;
   if (out.size() > 16384)
@@ -191,7 +198,8 @@ std::string compile(const V &model) {
 std::optional<V> recognize(const std::string &source) {
   try {
     Reader r(source);
-    const bool named = r.take("# INDE-CARDS-2 ");
+    const bool grouped=r.take("# INDE-CARDS-3 ");
+    const bool named = grouped || r.take("# INDE-CARDS-2 ");
     if (!named)
       r.need("# INDE-CARDS-1 ");
     const auto header = persistence::json::parse(r.until("\n"));
@@ -233,40 +241,38 @@ std::optional<V> recognize(const std::string &source) {
     else
       entry = V::Object{{"kind", "literal"}, {"value", numeric(input)}};
     V::Array rules;
+    const auto read_test=[&]() -> V {
+      std::string op,value;
+      if(r.take("CONTEM("+variable+"; ")){op="contains";value=r.string();r.need(")");}
+      else if(r.take("COMECA_COM("+variable+"; ")){op="starts";value=r.string();r.need(")");}
+      else {
+        r.need(variable+" ");const auto symbol=r.until(" ");r.need(" ");
+        for(const auto &[key,s]:comparisons)if(symbol==s)op=key;
+        if(op.empty())fail();
+        if(type=="text")value=r.string();else {
+          const auto start=r.pos;while(r.pos<r.s.size()&&r.s[r.pos]!=';'&&r.s[r.pos]!=')')++r.pos;
+          value=std::string(r.s.substr(start,r.pos-start));(void)numeric(value);
+        }
+      }
+      return V::Object{{"op",op},{"value",value}};
+    };
     while (r.take("SE(")) {
       if (rules.size() >= 12)
         fail();
-      std::string op, value;
-      if (r.take("CONTEM(" + variable + "; ")) {
-        op = "contains";
-        value = r.string();
-        r.need(")");
-      } else if (r.take("COMECA_COM(" + variable + "; ")) {
-        op = "starts";
-        value = r.string();
-        r.need(")");
-      } else {
-        r.need(variable + " ");
-        const auto symbol = r.until(" ");
-        r.need(" ");
-        for (const auto &[key, s] : comparisons)
-          if (symbol == s)
-            op = key;
-        if (op.empty())
-          fail();
-        value = type == "text" ? r.string() : r.until("; ");
-      }
+      V::Object rule;
+      const bool all=grouped&&r.take("E(");const bool any=!all&&grouped&&r.take("OU(");
+      if(all||any){V::Array conditions;do{if(conditions.size()>=12)fail();conditions.push_back(read_test());}while(r.take("; "));r.need(")");rule={{"match",all?"all":"any"},{"conditions",conditions}};}
+      else rule=read_test().as_object();
       r.need("; ");
       const auto shown = r.string();
       r.need("; ");
-      rules.emplace_back(
-          V::Object{{"op", op}, {"value", value}, {"text", shown}});
+      rule.emplace("text",shown);rules.emplace_back(rule);
     }
     const auto fallback = r.string();
     r.need(std::string(rules.size(), ')'));
     if (r.pos != r.s.size())
       fail();
-    V model(V::Object{{"version", named ? 2 : 1},
+    V model(V::Object{{"version", grouped?3:named ? 2 : 1},
                       {"type", type},
                       {"label", header.at("label")},
                       {"entry", entry},

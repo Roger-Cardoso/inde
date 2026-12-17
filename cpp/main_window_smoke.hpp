@@ -18,3 +18,5 @@ int run_object_window_smoke(const Glib::RefPtr<Gtk::Application> &,const std::fi
 int run_object_usage_probe(const Glib::RefPtr<Gtk::Application> &,const std::filesystem::path &,const std::filesystem::path &,bool open_existing=false);
 
 int run_planning_removal_smoke(const Glib::RefPtr<Gtk::Application> &,const std::filesystem::path &,const std::filesystem::path &);
+
+int run_visual_planning_studio(const Glib::RefPtr<Gtk::Application> &, const std::filesystem::path &, const std::filesystem::path &);

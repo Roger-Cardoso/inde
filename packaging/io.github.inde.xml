@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-inde-project">
+    <comment>INDE project</comment>
+    <comment xml:lang="pt_BR">Projeto INDE</comment>
+    <glob pattern="*.inde" weight="60"/>
+    <sub-class-of type="application/vnd.sqlite3"/>
+    <icon name="application-x-inde-project"/>
+    <generic-icon name="x-office-document"/>
+    <!-- SQLite header and existing INDE application_id (IND1), big endian.
+         Recognition is not validation; Store still checks version and integrity. -->
+    <magic priority="80">
+      <match type="string" offset="0" value="SQLite format 3\0">
+        <match type="big32" offset="68" value="0x494e4431"/>
+      </match>
+    </magic>
+  </mime-type>
+</mime-info>

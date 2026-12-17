@@ -1,0 +1,15 @@
+{
+  "dictionaries": [
+    {
+      "enabled": true,
+      "id": "0f83372b-d3d8-4131-873b-27439cb179ef",
+      "language": "pt-BR",
+      "name": "Palavras da demonstração",
+      "words": [
+        "IsoLúmen"
+      ]
+    }
+  ],
+  "format": "INDE dictionaries",
+  "version": 1
+}

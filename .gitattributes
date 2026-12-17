@@ -1,3 +1,2 @@
-# Preserve imported upstream bytes, including original line endings and spaces.
-# Native dependency provenance is verified by SHA-256, not by reformatting.
-cpp/vendor/** -text -whitespace
+# Preserve the original third-party provenance table, including its CRLF bytes.
+recursos/cartografia-referencia/mapas/tiny-world-boundaries/SOURCES.csv -text whitespace=cr-at-eol

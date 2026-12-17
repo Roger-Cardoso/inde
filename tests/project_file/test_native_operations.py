@@ -2,6 +2,7 @@
 Use in a fresh Xvfb/D-Bus session. Every project is made by the native fixture.
 """
 import json
+from graphical_checkpoints import checkpoint
 import os
 from pathlib import Path
 import signal
@@ -130,6 +131,8 @@ def settled():
     return wait(lambda s:s.get('observer_tick',0)>tick and not s.get('file_task',{}).get('active'),'Operação concluída',40)
 def cancel():
     click(label='Cancelar operação');settled();hold.unlink(missing_ok=True)
+def sealed():
+    wait(lambda s:any(c.get('label')=='Cancelar operação' and c.get('mapped') and not c.get('sensitive') for c in s['controls']),'Carregamento depois da publicação sem cancelamento tardio')
 def header():
     return next((c['label'] for c in observed().get('controls',[]) if c['name']=='native-project-file' and c.get('mapped')),None)
 def open_file(path):
@@ -145,46 +148,76 @@ try:
     time.sleep(.8);assert manager.poll() is None
     gate('checking','Abrindo arquivo único');start('combined');held('Abrindo arquivo único');heartbeat();cancel()
     assert header() is None
-    open_file(packet);settled();document();assert header()==packet.name
+    checkpoint('O01')
+    gate('project-loading','Abrindo arquivo único');open_file(packet)
+    held('Abrindo arquivo único');heartbeat();sealed();assert header() is None
+    checkpoint('O02')
+    hold.unlink();settled();document();assert header()==packet.name
+    checkpoint('O03')
     initial=saved_text()
-    append(' Alteracao para testar D2.');input_('key','ctrl+s');settled()
+    append(' Alteracao para testar D2.')
+    gate('objects','Salvando projeto');input_('key','ctrl+s');held('Salvando projeto')
+    hold.unlink();settled()
     original=saved_text();assert original[0]==108
     # A confirmed source save and a cancelled subsequent operation are distinct.
     gate('reading','Consultando estados do arquivo');input_('key','ctrl+alt+h');held('Consultando estados do arquivo');heartbeat();cancel()
     assert saved_text()==original and header()==packet.name
+    checkpoint('O04')
     input_('key','ctrl+alt+h')
     s=wait(lambda s:bool(controls(s,name='project-file-state')),'Histórico paginado')
     range_=next(c['label'] for c in s['controls'] if c['name']=='project-file-history-range')
     assert range_.startswith('101–') and range_.endswith(' de 108'),range_
     click(name='project-file-history-older')
     wait(lambda s:any(c['name']=='project-file-history-range' and c.get('label')=='1–100 de 108' for c in s['controls']),'Página anterior')
-    click(name='project-file-state');input_('key','Home','Return')
-    gate('writing','Retomando estado do arquivo');click(label='Retomar este estado');held('Retomando estado do arquivo');heartbeat();cancel()
+    checkpoint('O05')
+    click(name='project-file-state');input_('key','--delay','150','Home','Return')
+    wait(lambda s:any(c.get('name')=='project-file-state' and c.get('value')=='1' for c in s['controls']),'Primeiro estado efetivamente selecionado')
+    gate('project-loading','Retomando estado do arquivo');click(label='Retomar este estado');held('Retomando estado do arquivo');heartbeat();cancel()
     assert saved_text()==original and header()==packet.name
-    input_('key','ctrl+alt+h');click(name='project-file-history-older');click(name='project-file-state');input_('key','Home','Return')
-    click(label='Retomar este estado');settled();document();assert saved_text()==(original[0]+1,initial[1])
+    checkpoint('O06')
+    input_('key','ctrl+alt+h');click(name='project-file-history-older');click(name='project-file-state');input_('key','--delay','150','Home','Return')
+    wait(lambda s:any(c.get('name')=='project-file-state' and c.get('value')=='1' for c in s['controls']),'Primeiro estado selecionado para retomar')
+    gate('project-loading','Retomando estado do arquivo');click(label='Retomar este estado');held('Retomando estado do arquivo')
+    hold.unlink();wait(lambda s:saved_text()==(original[0]+1,initial[1]),'Estado escolhido publicado');settled();document()
+    checkpoint('O07')
     input_('key','ctrl+alt+h');wait(lambda s:bool(controls(s,name='project-file-state')),'Estado atual selecionado')
     current=saved_text()  # native adoption may have persisted fresh domain metadata
-    click(label='Retomar este estado');settled();assert saved_text()==current
+    gate('committing','Retomando estado do arquivo');click(label='Retomar este estado');held('Retomando estado do arquivo')
+    hold.unlink();settled();assert saved_text()==current
+    checkpoint('O08')
     # Full copy, including a cancellable preparation and a sealed publication.
     cancelled=root/'Cancelada.inde';gate('writing','Criando cópia do projeto');copy_file(cancelled)
     held('Criando cópia do projeto');heartbeat();cancel();assert not cancelled.exists() and header()==packet.name
+    checkpoint('O09')
     complete=root/'Completa.inde';gate('committing','Criando cópia do projeto');copy_file(complete)
     held('Criando cópia do projeto');heartbeat();assert not complete.exists()
     wait(lambda s:any(c.get('label')=='Cancelar operação' and c.get('mapped') and not c.get('sensitive') for c in s['controls']),'Publicação sem cancelamento tardio')
+    checkpoint('O10')
     hold.unlink();settled();assert complete.exists() and header()==packet.name
     with sqlite3.connect(f'file:{complete}?mode=ro',uri=True) as a,sqlite3.connect(f'file:{packet}?mode=ro',uri=True) as b:
         assert a.execute('SELECT count(*) FROM states').fetchone()==b.execute('SELECT count(*) FROM states').fetchone()
+    checkpoint('O11')
     gate('reading','Criando cópia do projeto');copy_file(root/'Atual-cancelada.inde',True)
     held('Criando cópia do projeto');heartbeat();cancel();assert header()==packet.name and not (root/'Atual-cancelada.inde').exists()
-    fresh=root/'Atual.inde';copy_file(fresh,True);settled();assert header()==fresh.name and saved_text(fresh)[1]==saved_text(packet)[1]
+    checkpoint('O12')
+    fresh=root/'Atual.inde';gate('project-loading','Criando cópia do projeto');copy_file(fresh,True)
+    held('Criando cópia do projeto');heartbeat();sealed();assert header()==packet.name
+    hold.unlink();settled();assert header()==fresh.name and saved_text(fresh)[1]==saved_text(packet)[1]
+    checkpoint('O13')
     # A cancelled create keeps the active project. A normal create adopts only
     # after target publication and recovery materialization have completed.
     gate('reading','Criando arquivo único');create_file(root/'Novo-cancelado.inde');held('Criando arquivo único');heartbeat();cancel()
     assert header()==fresh.name and not (root/'Novo-cancelado.inde').exists()
-    new=root/'Novo.inde';create_file(new);settled();assert header()==new.name and new.exists()
+    checkpoint('O14')
+    new=root/'Novo.inde';gate('project-loading','Criando arquivo único');create_file(new)
+    held('Criando arquivo único');heartbeat();sealed();assert header()==fresh.name
+    hold.unlink();settled();assert header()==new.name and new.exists()
+    checkpoint('O15')
     gate('checking','Abrindo arquivo único');open_file(complete);held('Abrindo arquivo único');heartbeat();cancel();assert header()==new.name
-    open_file(complete);settled();document();assert header()==complete.name
+    checkpoint('O16')
+    gate('project-loading','Abrindo arquivo único');open_file(complete)
+    held('Abrindo arquivo único');heartbeat();sealed();assert header()==new.name
+    hold.unlink();settled();document();assert header()==complete.name
     # Request exit during a read-only listing. Completion must skip presenting
     # the history dialog and go through the normal save/quit barrier.
     gate('reading','Consultando estados do arquivo');input_('key','ctrl+alt+h');held('Consultando estados do arquivo')
@@ -192,7 +225,16 @@ try:
     assert app.wait(timeout=40)==0;log.close()
     subprocess.run([str(BASE/'build-nativo/inde_project_file'),'verificar',str(complete)],env=env,check=True,capture_output=True)
     assert not any(x in (root/'combined.log').read_text() for x in ['Gtk-CRITICAL','Gdk-CRITICAL','GLib-GObject-CRITICAL'])
+    # The native load itself is sealed after workspace publication. Queued exit
+    # waits for it without handing the UI-owned service to the worker.
+    gate('project-loading','Abrindo arquivo único');start('native-load-exit')
+    held('Abrindo arquivo único');heartbeat();sealed()
+    input_('key','ctrl+q');wait(lambda s:s['file_task'].get('exit_requested'),'Saída durante o carregamento nativo')
+    heartbeat();hold.unlink();assert app.wait(timeout=40)==0;log.close()
+    assert not any(x in (root/'native-load-exit.log').read_text() for x in ['Gtk-CRITICAL','Gdk-CRITICAL','GLib-GObject-CRITICAL'])
+    checkpoint('O17')
     checks=['open_cancel','open_retry','history_cancel','history_pagination','restore_cancel','restore_no_duplicate','copy_cancel','copy_sealed_publication','full_history_preserved','current_copy_cancel','current_copy_adopted','create_cancel','create_adopted','switch_cancel_preserves_binding','switch_adopted','quit_after_history','responsive_loop_all_operations','no_gtk_criticals']
+    checks+=['native_load_responsive_open_create_copy_switch','restore_native_load_cancel_before_commit','native_load_keeps_previous_header','native_load_sealed_after_workspace_publication','quit_queued_during_native_load']
     (root/'resultado.json').write_text(json.dumps(dict.fromkeys(checks,True),indent=2)+'\n')
     print('P5-D2 GTK: combined asynchronous lifecycle, cancellation, pagination, publication and queued quit OK')
 finally:

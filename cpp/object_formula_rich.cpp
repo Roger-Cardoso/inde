@@ -432,9 +432,10 @@ class Evaluation {
   std::map<std::pair<std::string, std::string>, Value> memo;
   std::set<std::pair<std::string, std::string>> visiting;
   std::size_t budget = 0;
+  EntityResolver entities;
 
 public:
-  explicit Evaluation(const std::vector<Record> &input) : records(input) {
+  explicit Evaluation(const std::vector<Record> &input, EntityResolver names = {}) : records(input),entities(std::move(names)) {
     for (const auto &r : records) {
       by_id.emplace(r.id, &r);
       try {
@@ -481,6 +482,15 @@ public:
     if (e->op == "call") {
       const auto name = upper(e->symbol);
       const auto n = e->children.size();
+      if(name=="NOME" || name=="ENTITY_NAME") {
+        if(n<1||n>2)fail("formula_arguments",e->at);
+        const auto entity=child(0);const auto alias=n==2?child(1):Value(std::string{});
+        const auto *id=std::get_if<std::string>(&entity),*a=std::get_if<std::string>(&alias);
+        if(!id||!a)fail("formula_entity_identity",e->at);
+        const auto resolved=entities?entities(*id,*a):std::nullopt;
+        if(!resolved)fail("formula_entity_missing",e->at);
+        return *resolved;
+      }
       if (name == "SE" || name == "IF") {
         if (n != 3)
           fail("formula_arguments", e->at);
@@ -712,12 +722,12 @@ void bind(Record &r, const std::vector<Record> &records) {
   }
   r.bindings = std::move(next);
 }
-std::map<std::string, Result> evaluate(const std::vector<Record> &records) {
-  return Evaluation(records).all();
+std::map<std::string, Result> evaluate(const std::vector<Record> &records, EntityResolver entities) {
+  return Evaluation(records,std::move(entities)).all();
 }
 std::vector<Record> execute(const std::vector<Record> &records,
-                            const std::string &id) {
-  Evaluation evaluation(records);
+                            const std::string &id, EntityResolver entities) {
+  Evaluation evaluation(records,entities);
   const auto before = evaluation.all();
   const auto &caller = evaluation.record(id);
   if (caller.consumed)
@@ -741,7 +751,7 @@ std::vector<Record> execute(const std::vector<Record> &records,
                               [&](const auto &r) { return r.id == id; });
   command->consumed = true;
   bump(*command);
-  const auto after = formula::evaluate(candidate);
+  const auto after = formula::evaluate(candidate,entities);
   for (const auto &[key, result] : after)
     if (before.at(key).valid && !result.valid)
       fail("formula_execution_would_break_dependency");

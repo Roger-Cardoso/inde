@@ -1,3 +1,4 @@
+#include "editor_specialty.hpp"
 #include "inde/ui/accessibility.hpp"
 #include "inde/ui/overlay_dialog.hpp"
 #include "inde/ui/writing_workspace.hpp"
@@ -11,9 +12,7 @@ void WritingWorkspace::build_editor_specializations() {
        std::vector<std::pair<std::string, std::string>>{
            {"text", "Texto e formatação"},
            {"semantic", "Semântica"},
-           {"linguistic", "Linguística"},
-           {"structure", "Estrutura"},
-           {"bindings", "Vínculos narrativos"}})
+           {"structure", "Estrutura"}})
     specialization_selector_.append(id, label);
   specialization_selector_.set_active_id("text");
   set_accessible_label(specialization_selector_,
@@ -111,13 +110,14 @@ void WritingWorkspace::build_editor_specializations() {
   build_object_specializations();
   set_editor_specialization("text", false);
 }
-void WritingWorkspace::set_editor_specialization(const std::string &id,
+void WritingWorkspace::set_editor_specialization(const std::string &requested_id,
                                                  bool focus) {
+  const auto id=canonical_editor_specialty(requested_id);
   if (changing_specialization_)
     return;
   changing_specialization_ = true;
   try {
-    if (id != "text" && id != "semantic" && id != "linguistic" &&
+    if (id != "narrative" && id != "text" && id != "semantic" && id != "linguistic" &&
         id != "structure" && id != "bindings" && id != "composition" &&
         id != "tables" && id != "formulas" && id != "math")
       throw std::runtime_error("Especialização desconhecida");
@@ -155,7 +155,7 @@ void WritingWorkspace::set_editor_specialization(const std::string &id,
                                    : id == "structure"  ? "Blocos…"
                                                         : "Vínculos…");
     for (auto &[w, group] : specialized_controls_)
-      w->set_visible(group == id || group == "all");
+      w->set_visible(editor_specialty_group_visible(group,id));
     semantic_lens_button_.set_active(id == "semantic");
     specialization_hint_.set_text(
         id == "text"
@@ -168,10 +168,14 @@ void WritingWorkspace::set_editor_specialization(const std::string &id,
                               "borda do vizinho visível."
                             : "Trechos, referências e vínculos com a obra; "
                               "nenhuma entidade inferida automaticamente.");
+    specialization_hint_.set_visible(id!="narrative");
+    if(id=="narrative")specialization_hint_.set_text("");
     const bool object_mode = id=="composition" || id=="tables" || id=="formulas" || id=="math";
-    undo_button_.set_visible(!object_mode);redo_button_.set_visible(!object_mode);
+    undo_button_.set_visible(true);redo_button_.set_visible(true);
     context_menu_button_.set_visible(!object_editor_ && !object_mode && !focus_mode_);
     refresh_specialty_tools();
+    refresh_editor_chrome();
+    refresh_narrative_sections();
     if(object_mode)specialization_hint_.set_text(id=="composition" ? "Organize os mesmos parágrafos e objetos. Clique direito para suas ações." : id=="tables" ? "Tabelas: tamanho, aparência, linhas e colunas nos instrumentos." : id=="formulas" ? "Cartões, condições e variáveis do Documento nos instrumentos." : "Matemática: equações editáveis com prévia nativa.");
     refresh_reading_blocks();
     buffer->select_range(buffer->get_iter_at_offset(cursor),

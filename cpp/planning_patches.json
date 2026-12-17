@@ -1,4 +1,10 @@
 {
+  "include/inde/ui/planning_workspace.hpp": [
+    ["private:\n  struct NavigationState;", "  sigc::signal<void(const std::string &)> &signal_attribute_growth_requested() { return signal_attribute_growth_requested_; }\nprivate:\n  Gtk::Button attribute_growth_button_{\"Dinâmica deste elemento…\"};\n  sigc::signal<void(const std::string &)> signal_attribute_growth_requested_;\n  struct NavigationState;", 1]
+  ],
+  "src/ui/planning_workspace_ui_detail.cpp": [
+    ["  detail_header_.append(cartography_button_);", "  detail_header_.append(cartography_button_);\n  detail_header_.append(attribute_growth_button_);\n  attribute_growth_button_.set_name(\"growth-from-planning\");\n  attribute_growth_button_.signal_clicked().connect([this] {\n    if (const auto *entity=selected_entity()) signal_attribute_growth_requested_.emit(entity->id);\n  });", 1]
+  ],
   "include/inde/application/contextual_planning.hpp": [
     [
       "  ContextualSnapshot save_visual(",
@@ -28,6 +34,10 @@
       "  Gtk::Button new_plan_{\"Nova composição contextual\"},",
       "  Gtk::Button delete_plan_{\"Excluir composição visual…\"};\n  Gtk::Button new_plan_{\"Nova composição contextual\"},",
       1
+    ],
+    [
+      "  void init_visual();",
+      "  void init_visual();\n  void open_cronoline();"
     ]
   ],
   "src/ui/contextual_planning_page.cpp": [
@@ -71,6 +81,10 @@
       "  canvas_.capture_requested.connect([this] {",
       "  canvas_.remove_requested.connect(sigc::mem_fun(*this, &ContextualPlanningPage::remove_visual_selection));\n  canvas_.capture_requested.connect([this] {",
       1
+    ],
+    [
+      "  const std::vector<ContextMenuAction> actions = {",
+      "  const std::vector<ContextMenuAction> actions = {\n      {\"Projeção narrativa…\", [this] { open_cronoline(); }, \"\", true, false, false,\n       [this] { return !snapshot_.plan_id.empty(); }},"
     ]
   ],
   "src/application/contextual_planning.cpp": [

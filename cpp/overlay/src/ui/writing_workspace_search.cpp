@@ -1,4 +1,6 @@
+#include "object_native_ui.hpp"
 #include "inde/ui/writing_workspace.hpp"
+#include "inde/application/narrative_move_guard.hpp"
 #include "inde/ui/accessibility.hpp"
 #include "ui/editor_diagnostics.hpp"
 #include <algorithm>
@@ -29,12 +31,15 @@ void WritingWorkspace::build_search_ui() {
   find_panel_.append(find_row_);
   find_panel_.append(find_case_);
   find_panel_.append(find_word_);
+  auto *objects=Gtk::make_managed<Gtk::Button>("Pesquisar também nos objetos…");objects->set_name("editor-find-objects");find_panel_.append(*objects);objects->signal_clicked().connect([this]{if(object_editor_)object_editor_->open_object_search(find_query_.get_text().raw());});
   find_panel_.append(replace_row_);
   find_status_.set_xalign(0);
   find_status_.set_ellipsize(Pango::EllipsizeMode::END);
   find_panel_.append(find_status_);
   find_revealer_.set_child(find_panel_);
-  find_revealer_.set_transition_type(Gtk::RevealerTransitionType::SLIDE_DOWN);
+  find_revealer_.set_transition_type(Gtk::RevealerTransitionType::NONE);
+  find_revealer_.set_name("editor-find-panel");
+  find_revealer_.set_visible(false);
   editor_page_.append(find_revealer_);
   find_query_.signal_changed().connect([this] { schedule_find(); });
   find_case_.signal_toggled().connect([this] { schedule_find(); });
@@ -73,8 +78,10 @@ void WritingWorkspace::build_search_ui() {
 }
 
 void WritingWorkspace::open_find(bool replace) {
+  if(object_editor_)object_editor_->preserve_viewport();
   if (ime_active_) { signal_status_message_.emit("Conclua a composição IME antes de abrir a busca."); return; }
   if (!get_mapped() || !current_document_ || page_stack_.get_visible_child_name() != "editor") return;
+  find_revealer_.set_visible(true);
   find_revealer_.set_reveal_child(true);
   replace_row_.set_visible(replace);
   find_replace_mode_.set_visible(!replace);
@@ -89,7 +96,9 @@ void WritingWorkspace::open_find(bool replace) {
   schedule_find();
 }
 void WritingWorkspace::close_find() {
+  if(object_editor_)object_editor_->preserve_viewport();
   find_revealer_.set_reveal_child(false);
+  find_revealer_.set_visible(false);
   invalidate_find();
   if (current_document_ && get_mapped() && page_stack_.get_visible_child_name() == "editor")
     focus_common_sheet();
@@ -158,9 +167,13 @@ void WritingWorkspace::select_find_match(std::size_t index, bool focus) {
   find_index_ = index;
   const auto match = find_result_.matches[index];
   auto buffer = editor_.get_buffer();
+  const auto cursor=static_cast<std::size_t>(buffer->get_iter_at_mark(buffer->get_insert()).get_offset());
+  const auto bound=static_cast<std::size_t>(buffer->get_iter_at_mark(buffer->get_selection_bound()).get_offset());
+  const bool same_selection=std::min(cursor,bound)==match.start && std::max(cursor,bound)==match.end;
   buffer->select_range(buffer->get_iter_at_offset(static_cast<int>(match.end)),
                        buffer->get_iter_at_offset(static_cast<int>(match.start)));
   editor_.scroll_to(buffer->get_insert());
+  if(object_editor_ && (!same_selection || focus))object_editor_->reveal_text(static_cast<int>(match.end));
   find_status_.set_text(std::to_string(index + 1) + " de " + std::to_string(find_result_.matches.size()) +
       (find_result_.truncated ? " ocorrências — limite atingido; refine a busca. Substituir tudo desativado." : " ocorrências") + (active_visibility_id_.empty()?"":" nos trechos exibidos"));
   if (focus) focus_common_sheet();
@@ -199,6 +212,7 @@ bool WritingWorkspace::apply_edit_transaction(application::DocumentEditState aft
   EditorPhaseTimer measurement("compound_edit_gtk");
   commit_undo_group();
   const auto before = capture_edit_state();
+  application::guard_retired_narrative_references(service_.writing(),before.document,after.document);
   bool changed = false;
   try {
     restore_edit_state(after);

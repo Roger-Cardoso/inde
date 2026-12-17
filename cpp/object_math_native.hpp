@@ -19,4 +19,6 @@ private:
 // Lexical boundary before the third-party parser; author source is never
 // changed.
 void validate_native_math(const std::string &);
+// Static PNG for publication, without a widget, display, TeX process or web.
+std::vector<unsigned char> publication_math_png(const std::string &, bool compact);
 } // namespace inde::ui

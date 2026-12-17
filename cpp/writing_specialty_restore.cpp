@@ -11,7 +11,7 @@ void WritingWorkspace::mount_specialty_tools(bool shared) {
     specialty_tools_.set_name("writing-specialty-tools");
     stats_title_.set_name("native-stats-heading");
     stats_words_.set_name("native-stats-words");
-    specialty_tools_.append(contextual_toolbar_);
+    if(!editor_chrome_ready_)specialty_tools_.append(contextual_toolbar_);
     specialty_tools_.append(tools_panel_);
     tools_panel_.set_size_request(360, -1);
     tools_panel_.set_margin(6);
@@ -28,9 +28,9 @@ void WritingWorkspace::mount_specialty_tools(bool shared) {
     };
     wrap(specialty_tools_);
   } else {
-    specialty_tools_.remove(contextual_toolbar_);
+    if(contextual_toolbar_.get_parent()==&specialty_tools_)specialty_tools_.remove(contextual_toolbar_);
     specialty_tools_.remove(tools_panel_);
-    context_menu_scroll_.set_child(contextual_toolbar_);
+    if(!editor_chrome_ready_)context_menu_scroll_.set_child(contextual_toolbar_);
     tools_scroll_.set_child(tools_panel_);
     tools_panel_.set_size_request(390, -1);
     tools_panel_.set_margin(16);
@@ -51,13 +51,14 @@ void WritingWorkspace::refresh_specialty_tools() {
   auto section = [&](bool visible, std::initializer_list<Gtk::Widget *> widgets) {
     for (auto *w : widgets) w->set_visible(visible);
   };
+  section(id == "semantic", {&semantic_page_});
   section(id == "text", {&stats_title_, &stats_grid_, &goal_separator_,
       &goal_title_, &goal_enabled_, &word_goal_, &goal_progress_});
-  section(id == "linguistic", {&repeated_separator_, &repeated_title_,
+  section(id == "semantic", {&repeated_separator_, &repeated_title_,
       &repeated_words_, &linguistic_separator_, &linguistic_title_,
       &linguistic_summary_, &semantic_dictionary_button_, &linguistic_entities_button_,
       &paragraphs_separator_, &paragraphs_title_, &long_paragraphs_list_});
-  section(id == "bindings", {&anchors_separator_, &anchors_title_, &anchor_actions_,
+  section(id == "semantic", {&anchors_separator_, &anchors_title_, &anchor_actions_,
       &anchors_list_, &anchor_usages_button_, &text_references_button_,
       &references_separator_, &references_title_, &reference_actions_, &references_list_});
 }

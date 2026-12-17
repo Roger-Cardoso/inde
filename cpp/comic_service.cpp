@@ -49,8 +49,9 @@ const project::Project &Service::project() const {
 std::filesystem::path Service::database_path() const {
   return project().path() / "data/comics.sqlite3";
 }
-std::unique_ptr<DB> Service::database(bool create) const {
-  const auto path = database_path();
+namespace {
+std::unique_ptr<DB> database_for(const project::Project &owner, bool create) {
+  const auto path = owner.path() / "data/comics.sqlite3";
   if (!std::filesystem::exists(path) && !create)
     return {};
   const bool fresh = !std::filesystem::exists(path);
@@ -69,17 +70,21 @@ std::unique_ptr<DB> Service::database(bool create) const {
         "NULL,payload TEXT NOT NULL);");
     auto q = db->prepare(
         "INSERT INTO metadata VALUES('schema','1'),('project_id',?)");
-    q.bind(1, project().manifest().project_id);
+    q.bind(1, owner.manifest().project_id);
     q.run();
     tx.commit();
   }
   need(db->query_text("SELECT value FROM metadata WHERE key='schema'") == "1",
        "Versão da extensão comic incompatível");
   need(db->query_text("SELECT value FROM metadata WHERE key='project_id'") ==
-           project().manifest().project_id,
+           owner.manifest().project_id,
        "Comic pertence à origem da cópia; use Salvar cópia pelo INDE "
        "atualizado");
   return db;
+}
+} // namespace
+std::unique_ptr<DB> Service::database(bool create) const {
+  return database_for(project(), create);
 }
 std::vector<Book> Service::books(bool removed) const {
   auto db = database();
@@ -104,11 +109,11 @@ void Service::validate_work(const Book &b) const {
                    [&](const auto &w) { return w.id == b.work_id; }),
        "A Obra vinculada não existe neste Projeto");
 }
-Book Service::save(Book b, std::int64_t expected) {
+namespace {
+Book save_book(const project::Project &owner, Book b, std::int64_t expected) {
   validate(b);
-  validate_work(b);
   need(expected >= 0, "Revisão inválida");
-  auto db = database(true);
+  auto db = database_for(owner, true);
   TX tx(*db);
   V before;
   if (expected == 0) {
@@ -137,12 +142,26 @@ Book Service::save(Book b, std::int64_t expected) {
   tx.commit();
   return b;
 }
+} // namespace
+Book Service::save(Book b, std::int64_t expected) {
+  validate_work(b);
+  return save_book(project(), std::move(b), expected);
+}
+std::function<Book()> Service::prepare_save(Book b, std::int64_t expected) const {
+  // Membership is captured under the UI's edit pause, using the same catalog
+  // authority as synchronous save. SQLite ownership/revision is checked in work.
+  validate_work(b);
+  return [owner = project(), b = std::move(b), expected]() mutable {
+    return save_book(owner, std::move(b), expected);
+  };
+}
 Book Service::retire(const std::string &id, std::int64_t expected,
                      bool removed) {
   auto db = database();
   need(bool(db), "Comic ausente");
   TX tx(*db);
   auto b = load(*db, id);
+  if(removed)for(const auto &site:publication_.sites())need(std::find(site.comics.begin(),site.comics.end(),id)==site.comics.end(),"Retire o comic do catálogo do Site antes de retirá-lo");
   need(b.revision == expected && b.removed != removed,
        "Comic mudou ou já está nesse estado");
   const auto before = encode(b);
@@ -159,6 +178,7 @@ Prepared Service::prepare(const std::string &id, const std::string &site_id,
   auto b = book(id);
   validate_work(b);
   auto site = publication_.site(site_id);
+  publication::validate_pages_location(site);
   need(b.revision == expected && site.revision == site_revision,
        "A fonte mudou; recarregue antes de gerar");
   Prepared p;

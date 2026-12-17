@@ -1,4 +1,6 @@
+#include "page_layout.hpp"
 #include "comic_ui.hpp"
+#include "publication_preview.hpp"
 #include "inde/project/manifest.hpp"
 #include "inde/ui/accessibility.hpp"
 #include <algorithm>
@@ -33,13 +35,14 @@ std::filesystem::path resources() {
         "Abra o INDE pelo lançador para localizar os recursos de publicação");
   return p;
 }
-GSubprocess *spawn(const std::vector<std::string> &args) {
+GSubprocess *spawn(const std::vector<std::string> &args,
+                   GSubprocessFlags flags = G_SUBPROCESS_FLAGS_NONE) {
   std::vector<const char *> raw;
   for (const auto &a : args)
     raw.push_back(a.c_str());
   raw.push_back(nullptr);
   GError *error = nullptr;
-  auto *p = g_subprocess_newv(raw.data(), G_SUBPROCESS_FLAGS_NONE, &error);
+  auto *p = g_subprocess_newv(raw.data(), flags, &error);
   if (!p) {
     std::string s =
         error ? error->message : "Não foi possível iniciar publicação";
@@ -86,7 +89,8 @@ ComicWorkspace::ComicWorkspace(publication::Service &p)
   body_.set_vexpand(true);
   library_split_.set_start_child(library_);
   library_split_.set_end_child(inspector_split_);
-  library_split_.set_position(230);
+  library_split_.set_position(216);
+  library_split_.set_wide_handle(true);
   library_split_.set_resize_start_child(false);
   library_split_.set_shrink_start_child(false);
   inspector_split_.set_start_child(left_);
@@ -94,6 +98,7 @@ ComicWorkspace::ComicWorkspace(publication::Service &p)
   inspector_split_.set_resize_end_child(false);
   inspector_split_.set_shrink_end_child(false);
   inspector_split_.set_position(880);
+  inspector_split_.set_wide_handle(true);
   signal_map().connect([this] {
     Glib::signal_idle().connect_once(sigc::track_object(
         [this] {
@@ -103,7 +108,7 @@ ComicWorkspace::ComicWorkspace(publication::Service &p)
             return;
           const int width = inspector_split_.get_width();
           if (width > 720) {
-            inspector_split_.set_position(width - 360);
+            inspector_split_.set_position(width - 320);
             g_object_set_data(G_OBJECT(inspector_split_.gobj()),
                               "inde-comic-initial-width", GINT_TO_POINTER(1));
           }
@@ -215,6 +220,8 @@ ComicWorkspace::ComicWorkspace(publication::Service &p)
   field(form_, "Fundo do balão", bubble_background_);
   field(form_, "Locutor / identificação", speaker_);
   label(form_, "Texto (HTML é gerado pelo INDE; digite texto comum)");
+  text_.set_name("native-comic-text");
+  set_accessible_label(text_, "Texto do elemento do comic");
   text_.set_wrap_mode(Gtk::WrapMode::WORD_CHAR);
   text_scroll_.set_child(text_);
   text_scroll_.set_min_content_height(110);
@@ -287,6 +294,8 @@ ComicWorkspace::ComicWorkspace(publication::Service &p)
   status_.set_wrap(true);
   status_.set_selectable(true);
   status_.set_xalign(0);
+  top_.set_name("native-comic-toolbar");
+  for(auto *w=top_.get_first_child();w;w=w->get_next_sibling())w->set_valign(Gtk::Align::CENTER);
   append(status_);
   auto on_edit = [this] {
     if (!binding_)
@@ -617,11 +626,14 @@ ComicWorkspace::~ComicWorkspace() {
   lifetime_.reset();
   if (file_)
     file_->hide();
-  for (auto *p : {job_, preview_job_})
-    if (p) {
-      g_subprocess_force_exit(p);
-      g_object_unref(p);
-    }
+  if (job_) {
+    g_subprocess_force_exit(job_);
+    g_object_unref(job_);
+  }
+  if (preview_job_) {
+    g_subprocess_send_signal(preview_job_, SIGTERM);
+    g_object_unref(preview_job_);
+  }
 }
 void ComicWorkspace::guard(const std::function<void()> &fn) {
   try {
@@ -659,6 +671,10 @@ void ComicWorkspace::changed() {
   canvas_.queue_draw();
 }
 bool ComicWorkspace::can_leave() {
+  if (project_save_receipt_) {
+    status_.set_text("Aguarde a confirmação do comic no Projeto.");
+    return false;
+  }
   if (composing_) {
     status_.set_text("Confirme ou cancele a entrada de texto antes de sair.");
     return false;
@@ -876,6 +892,8 @@ void ComicWorkspace::update() {
   }
 }
 void ComicWorkspace::save() {
+  if (project_save_receipt_)
+    throw std::runtime_error("Aguarde a confirmação do comic no Projeto.");
   if (composing_)
     throw std::runtime_error(
         "Confirme ou cancele a entrada de texto antes de salvar.");
@@ -944,28 +962,37 @@ void ComicWorkspace::generate() {
   if (site_id.empty())
     throw std::runtime_error("Crie um Site na primeira aba e selecione-o aqui");
   const auto site = publication_.site(site_id);
+  if (preview_job_) {
+    g_subprocess_send_signal(preview_job_, SIGTERM);
+    g_object_unref(preview_job_);
+    preview_job_ = nullptr;
+  }
   prepared_ = service_.prepare(book_.id, site.id, book_.revision, site.revision,
                                resources() / "recursos");
   const auto input = service_.materialize(*prepared_);
   output_ = publication_.source().current()->path() / "outputs/comics" /
             prepared_->id / "site";
   job_ =
-      spawn({"python3", (resources() / "publicacao.py").string(),
-             "--gerar-edicao", input.string(), "--destino", output_.string()});
+      spawn({publication::web_bridge(resources()).string(),
+             "--gerar-comic", input.string(), output_.string(), prepared_->payload_hash},
+            G_SUBPROCESS_FLAGS_STDERR_PIPE);
   top_.set_sensitive(false);
   body_.set_sensitive(false);
   actions_.set_sensitive(false);
   status_.set_text("Preparando site do comic com a identidade do Site…");
   using Context = std::pair<ComicWorkspace *, std::weak_ptr<int>>;
   auto *context = new Context(this, lifetime_);
-  g_subprocess_wait_async(
-      job_, nullptr,
+  g_subprocess_communicate_utf8_async(
+      job_, nullptr, nullptr,
       [](GObject *object, GAsyncResult *result, gpointer data) {
         std::unique_ptr<Context> context(static_cast<Context *>(data));
         GError *error = nullptr;
+        gchar *diagnostics{};
         const bool ok =
-            g_subprocess_wait_finish(G_SUBPROCESS(object), result, &error) &&
+            g_subprocess_communicate_utf8_finish(G_SUBPROCESS(object), result, nullptr, &diagnostics, &error) &&
             g_subprocess_get_successful(G_SUBPROCESS(object));
+        const std::string message = error ? error->message : diagnostics ? diagnostics : "";
+        g_free(diagnostics);
         g_clear_error(&error);
         if (context->second.expired())
           return;
@@ -982,7 +1009,7 @@ void ComicWorkspace::generate() {
             current ? "Comic preparado. Pacote público: " +
                           (self->output_.parent_path() / "site-publico.zip")
                               .string()
-                    : "A geração falhou ou a fonte mudou. Prepare novamente.");
+                    : ok || message.empty() ? "A geração falhou ou a fonte mudou. Prepare novamente." : message);
       },
       context);
 }
@@ -995,8 +1022,8 @@ void ComicWorkspace::preview() {
     preview_job_ = nullptr;
   }
   preview_job_ =
-      spawn({"python3", (resources() / "publicacao.py").string(),
-             "--servir-edicao", output_.string(), "--controle-previa",
+      spawn({publication::web_bridge(resources()).string(),
+             "--servir-previa", output_.string(),
              (output_.parent_path() / "previa-servidor.json").string()});
   status_.set_text(
       "Prévia web do comic aberta pelo fluxo de publicação existente.");

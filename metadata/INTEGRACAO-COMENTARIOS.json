@@ -1,0 +1,22 @@
+{
+  "servicos/comentarios/src/worker.mjs": {
+    "origem": "backend/comentarios/src/worker.mjs",
+    "sha256": "1a1397ddc51dcc72b7f8daf315da8b2b11de5c2f33dbda304198426e17a03d31"
+  },
+  "servicos/comentarios/migrations/0001_comments.sql": {
+    "origem": "backend/comentarios/migrations/0001_comments.sql",
+    "sha256": "3858023b8ad8d1e1f020a6d2f1c019a5e639c6f95e826dce86a6a5d1b31f8727"
+  },
+  "servicos/comentarios/migrations/0002_spoilers.sql": {
+    "origem": "backend/comentarios/migrations/0002_spoilers.sql",
+    "sha256": "7b4184f25d0bb0a753c6642c228d9f70e6588347279dbbf29ea0db0672016a18"
+  },
+  "servicos/comentarios/migrations/0003_reactions.sql": {
+    "origem": "backend/comentarios/migrations/0003_reactions.sql",
+    "sha256": "3d0b822a1e35296246fa9f108d0100d7c124798ff04923ae30471c93e4c34c45"
+  },
+  "cpp/pages_transport.cpp": {
+    "origem": "scripts/cliente_comentarios.py",
+    "sha256": "f809e9d74ae3c3674a4d82b8fc7caed7d4fdc3c0554120beb0f4e88e61f4e6c4"
+  }
+}

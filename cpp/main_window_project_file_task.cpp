@@ -3,6 +3,7 @@
 #include "object_native_ui.hpp"
 #include "project_file_session.hpp"
 #include "project_file_task.hpp"
+#include "project_file_metadata.hpp"
 namespace inde::ui {
 using Phase = project_file::OperationPhase;
 namespace {
@@ -17,6 +18,27 @@ ObjectDocumentEditor *common_editor(Gtk::Widget &widget) {
   return nullptr;
 }
 } // namespace
+UiPreferences MainWindow::capture_context_preferences() {
+  if (!service_.current() || restoring_context_)
+    return {};
+  UiPreferences values{{"workspace", std::string(workspace_name(workspace_shell_.current()))}};
+  if (!pending_views_.contains("writing"))
+    values.emplace("document", writing_workspace_.current_document_id());
+  const auto data = file_task_&&file_navigation_snapshot_?file_navigation_snapshot_->at("context").as_string():serialize_view(capture_context());
+  (void)parse_view_state(data);
+  values.emplace("context-v1", data);
+  append_navigation_preferences(values);
+  return values;
+}
+void MainWindow::finish_file_metadata() {
+  auto receipt = std::move(file_metadata_receipt_);
+  if (!receipt)
+    return;
+  if (receipt->preferences_attempted && !receipt->preferences_saved)
+    file_metadata_warning_ = "O contexto da interface não pôde ser salvo";
+  if (receipt->project)
+    service_.finish_save(*receipt->project);
+}
 void MainWindow::setup_file_confirmation() {
   file_task_panel_.set_spacing(12);
   file_task_status_.set_name("native-file-task-stage");
@@ -157,12 +179,15 @@ void MainWindow::launch_file_task(const std::string &title,
     file_native_started_ = false;
     file_finish_announced_ = false;
     file_stamp_native_ = stamp;
+    file_metadata_warning_.clear();
     if (prepare) {
       file_prepared_work_ = std::move(work);
       file_preparation_ = std::make_shared<project_file::Preparation>();
       auto preparation = file_preparation_;
       work = [preparation](auto &control) { return preparation->run(control); };
     }
+    file_navigation_snapshot_.reset();
+    if(service_.current())try{file_navigation_snapshot_=navigation_snapshot();}catch(const std::exception &){}
     auto observer = file_task_observe_;
     file_task_ = std::make_shared<project_file::ConfirmationTask>(
         std::move(work),
@@ -194,18 +219,38 @@ void MainWindow::advance_file_preparation() {
     return;
   try {
     if (!file_native_started_) {
-      comic_workspace_.save_changes();
       file_native_started_ = true;
     }
     if (!writing_workspace_.poll_project_flush())
       return;
+    auto recovery = writing_workspace_.prepare_project_recovery();
+    auto comic = comic_workspace_.prepare_project_save();
     auto objects = writing_workspace_.prepare_project_objects();
-    remember_context();
-    if (file_stamp_native_)
-      service_.save();
+    // Capture GTK values here; all preferences/manifest I/O runs in work.
+    UiPreferences preferences;
+    try {
+      preferences = capture_context_preferences();
+    } catch (const std::exception &error) {
+      // Context is an auxiliary preference, never a reason to lose/block the
+      // authoring save. Keep its prior value and report the warning on success.
+      file_metadata_warning_ = "Contexto não salvo: " + author::diagnostic(error.what());
+    }
+    auto metadata = project_file::prepare_metadata(
+        service_, service_.current() ? project_preference_group(service_.current()->manifest().project_id) : "",
+        std::move(preferences), file_stamp_native_);
+    file_metadata_receipt_ = metadata.receipt;
     auto work = std::move(file_prepared_work_);
     file_preparation_->provide(
-        [objects = std::move(objects), work = std::move(work)](auto &control) {
+        [metadata = std::move(metadata.work), recovery = std::move(recovery), comic = std::move(comic),
+         objects = std::move(objects), work = std::move(work)](auto &control) {
+          metadata(control);
+          if (recovery)
+            recovery(control);
+          if (comic) {
+            control.checkpoint(Phase::Comic);
+            comic();
+            control.check();
+          }
           if (objects) {
             control.checkpoint(Phase::Objects);
             objects();
@@ -237,6 +282,18 @@ bool MainWindow::poll_file_confirmation() {
         break;
       case Phase::Objects:
         file_task_status_.set_text("Conferindo e confirmando os objetos…");
+        break;
+      case Phase::LoadingProject:
+        file_task_status_.set_text("Carregando as informações do projeto…");
+        break;
+      case Phase::Comic:
+        file_task_status_.set_text("Conferindo e confirmando o comic…");
+        break;
+      case Phase::Metadata:
+        file_task_status_.set_text("Guardando o contexto e as informações do projeto…");
+        break;
+      case Phase::Recovery:
+        file_task_status_.set_text("Conferindo a recuperação do texto…");
         break;
       case Phase::Reading:
         file_task_status_.set_text("Lendo o conteúdo do projeto…");
@@ -273,8 +330,27 @@ bool MainWindow::poll_file_confirmation() {
     return true;
   }
   auto result = file_task_->result();
-  const bool preparation_failed =
-      bool(result.error) && file_task_->phase() == Phase::Preparing;
+  bool preparation_failed =
+      bool(result.error) && (file_task_->phase() == Phase::Preparing ||
+                            file_task_->phase() == Phase::Metadata ||
+                            file_task_->phase() == Phase::Recovery ||
+                            file_task_->phase() == Phase::Comic ||
+                            file_task_->phase() == Phase::Objects);
+  try {
+    finish_file_metadata();
+  } catch (...) {
+    if (!result.error)
+      result.error = std::current_exception();
+    result.cancelled = false;
+    preparation_failed = true;
+  }
+  try {
+    comic_workspace_.finish_project_save();
+  } catch (...) {
+    if (!result.error)
+      result.error = std::current_exception();
+    result.cancelled = false;
+  }
   try {
     if (file_native_started_)
       writing_workspace_.finish_project_flush();
@@ -297,6 +373,7 @@ bool MainWindow::poll_file_confirmation() {
   root_.set_sensitive(true);
   modal_host_.dismiss_dialog(file_task_token_);
   file_task_token_ = 0;
+  resume_navigation_after_file_task();
   if (done) {
     bool completed = false;
     try {
@@ -307,6 +384,8 @@ bool MainWindow::poll_file_confirmation() {
     }
     if (completed && !result.error && !result.cancelled && exiting)
       close();
+    else if (completed && !result.error && !result.cancelled && !file_metadata_warning_.empty())
+      status_bar_.set_text(status_bar_.get_text() + " — " + file_metadata_warning_);
     else if (result.cancelled) {
       if (auto *editor = common_editor(writing_workspace_))
         editor->focus_text(-1);
@@ -330,7 +409,8 @@ bool MainWindow::poll_file_confirmation() {
   } else {
     preserve_file_work_ = false;
     status_bar_.set_text("Arquivo único confirmado — estado " +
-                         std::to_string(result.sequence));
+                         std::to_string(result.sequence) +
+                         (file_metadata_warning_.empty() ? "" : " — " + file_metadata_warning_));
     if (exiting) {
       if (next)
         next();
@@ -362,6 +442,14 @@ void MainWindow::stop_file_confirmation() {
   file_prepared_work_ = {};
   file_native_started_ = false;
   try {
+    finish_file_metadata();
+  } catch (...) {
+  }
+  try {
+    comic_workspace_.finish_project_save();
+  } catch (...) {
+  }
+  try {
     writing_workspace_.finish_project_flush();
   } catch (...) {
   }
@@ -372,6 +460,7 @@ void MainWindow::stop_file_confirmation() {
     file_task_token_ = 0;
   }
   root_.set_sensitive(true);
+  resume_navigation_after_file_task();
 }
 void MainWindow::file_confirmation_failed(std::exception_ptr error,
                                           bool exiting) {

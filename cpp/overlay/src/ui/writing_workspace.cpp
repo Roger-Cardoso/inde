@@ -1,3 +1,4 @@
+#include "page_layout.hpp"
 #include "inde/ui/writing_workspace.hpp"
 #include "object_native_ui.hpp"
 
@@ -41,6 +42,17 @@ WritingWorkspace::WritingWorkspace(application::ProjectService &service)
 }
 
 void WritingWorkspace::build_ui() {
+  const auto document_menu_action=[this](std::function<void()> action) {
+    return [this,action] {
+      const auto document=current_document_?current_document_->id:std::string{};
+      const auto epoch=edit_epoch_;
+      document_popover_.popdown();
+      // Release the popover's input grab before opening another form.
+      Glib::signal_idle().connect_once(sigc::track_obj([this,action,document,epoch] {
+        if(current_document_ && current_document_->id==document && edit_epoch_==epoch)action();
+      },*this));
+    };
+  };
   set_hexpand(true);
   set_vexpand(true);
   set_margin_start(18);
@@ -86,6 +98,7 @@ void WritingWorkspace::build_ui() {
   new_document_button_.add_css_class("suggested-action");
   library_header_.append(new_document_button_);
   library_header_.add_css_class("toolbar-surface");
+  library_page_.set_margin(12);
   library_page_.append(library_header_);
   library_page_.add_css_class("writing-library");
 
@@ -226,7 +239,7 @@ void WritingWorkspace::build_ui() {
   save_button_.set_sensitive(false);
   document_menu_.append(save_button_);
   auto *export_button=Gtk::make_managed<Gtk::Button>("Exportar Documento…");
-  export_button->signal_clicked().connect([this] {document_popover_.popdown();export_document();});
+  export_button->signal_clicked().connect(document_menu_action([this]{export_document();}));
   document_menu_.append(*export_button);
   document_menu_.append(recovery_editor_button_);
   delete_button_.add_css_class("flat");
@@ -258,6 +271,7 @@ void WritingWorkspace::build_ui() {
   build_search_ui();
   formatting_toolbar_.append(consult_button_);
   build_recovery_ui();
+  layout::wrap_toolbar(library_header_,"native-library-toolbar");
   build_semantic_ui();
   // Keep the same authoritative controls, presented on demand in compact rows.
   std::vector<Gtk::Widget *> format_controls;
@@ -463,9 +477,9 @@ void WritingWorkspace::build_ui() {
   tools_button_.signal_clicked().connect(
       sigc::mem_fun(*this, &WritingWorkspace::toggle_tools));
   organization_button_.signal_clicked().connect(
-      sigc::mem_fun(*this, &WritingWorkspace::edit_document_organization));
+      document_menu_action([this]{edit_document_organization();}));
   delete_button_.signal_clicked().connect(
-      sigc::mem_fun(*this, &WritingWorkspace::delete_document));
+      document_menu_action([this]{delete_document();}));
   title_entry_.signal_changed().connect(
       sigc::mem_fun(*this, &WritingWorkspace::mark_dirty));
   placement_.signal_changed().connect([this] {
@@ -487,11 +501,11 @@ void WritingWorkspace::build_ui() {
       sigc::mem_fun(*this, &WritingWorkspace::refresh_library));
   revisions_filter_.signal_toggled().connect(
       sigc::mem_fun(*this, &WritingWorkspace::refresh_library));
-  open_placement_button_.signal_clicked().connect([this] {
+  open_placement_button_.signal_clicked().connect(document_menu_action([this] {
     const auto placement = placement_.get_active_id().raw();
     if (!placement.empty() && placement != "none")
       signal_editorial_source_requested_.emit(placement);
-  });
+  }));
   const std::weak_ptr<int> buffer_lifetime = clipboard_lifetime_;
   editor_.get_buffer()->signal_changed().connect([this, buffer_lifetime] {
     if (buffer_lifetime.expired()) return;
@@ -533,6 +547,7 @@ void WritingWorkspace::build_ui() {
              const Glib::RefPtr<Gtk::TextMark> &) {
         if (buffer_lifetime.expired()) return;
         refresh_formatting_toolbar();
+        refresh_narrative_sections();
         schedule_inline_suggestions();
         if (!loading_editor_ && !restoring_undo_ && current_document_) {
           const auto buffer = editor_.get_buffer();

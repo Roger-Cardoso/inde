@@ -24,3 +24,7 @@
 
 /* O POV acompanha o trecho lido sem sair da coluna de leitura. */
 .contexto-pov{position:sticky;top:0;z-index:20;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin:0 0 24px;box-shadow:0 4px 14px #0002}
+/* Auxílios semânticos preservam o texto e ficam sob controle do leitor. */
+[data-semantic-hint][hidden], [data-semantic-pov][hidden]{display:none!important}
+button[data-semantic-hint]{font:inherit;font-size:.78em;cursor:pointer;border:1px solid currentColor;border-radius:.35em;background:transparent;color:inherit;padding:.15em .4em;margin:.2em}
+[data-text-id]:focus{outline:2px solid currentColor;outline-offset:3px}
