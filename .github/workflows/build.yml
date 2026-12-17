@@ -61,12 +61,35 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
           path: |
-            ci-evidence/**/*.log
-            ci-evidence/**/*.json
-            ci-evidence/**/*.png
+            ci-evidence/*.log
+            ci-evidence/*.json
+            ci-evidence/navigation/*.log
+            ci-evidence/navigation/*.json
+            ci-evidence/navigation/*.png
+            ci-evidence/layout/*.log
+            ci-evidence/layout/*.json
+            ci-evidence/layout/*.png
+            ci-evidence/font12/*.log
+            ci-evidence/font12/*.json
+            ci-evidence/font12/*.png
+            ci-evidence/installed-navigation/*.log
+            ci-evidence/installed-navigation/*.json
+            ci-evidence/installed-navigation/*.png
+            ci-evidence/installed-layout/*.log
+            ci-evidence/installed-layout/*.json
+            ci-evidence/installed-layout/*.png
             ci-evidence/platform.txt
             build-nativo/Testing/Temporary/*.log
             build-nativo/CMakeFiles/CMakeError.log
             build-linux-sanitize/Testing/Temporary/*.log
+      - name: Preserve candidates only after every gate passed
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: INDE-${{ matrix.name }}-candidato
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
+          path: |
             ci-evidence/package/*.tar.gz
             ci-evidence/package/*.json

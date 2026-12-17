@@ -11,6 +11,7 @@ if(INDE_PRIVATE_ICU_PREFIX)
     install(FILES "${private_library}" DESTINATION lib/inde RENAME "lib${component}.so.74")
   endforeach()
   install(FILES "${INDE_PRIVATE_ICU_PREFIX}/ICU-LICENSE.txt" DESTINATION share/doc/inde)
+  install(FILES "${INDE_PRIVATE_ICU_PREFIX}/ICU-SOURCE.json" DESTINATION share/doc/inde)
 endif()
 install(TARGETS inde RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES ${CMAKE_CURRENT_LIST_DIR}/../../packaging/io.github.inde.desktop

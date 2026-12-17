@@ -2,6 +2,7 @@
 """Build the same ICU rules privately on distributions without ICU 74.2."""
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -42,4 +43,8 @@ for name in ('icudata', 'icuuc', 'icui18n'):
     subprocess.run(['patchelf', '--set-rpath', '$ORIGIN',
                     str(prefix / 'lib' / ('lib' + name + '.so.74.2'))], check=True)
 shutil.copyfile(root / 'source/icu/LICENSE', prefix / 'ICU-LICENSE.txt')
+(prefix / 'ICU-SOURCE.json').write_text(json.dumps({
+    'name': 'ICU', 'version': '74.2', 'source_url': URL, 'sha512': SHA512,
+    'components': ['libicudata.so.74', 'libicuuc.so.74', 'libicui18n.so.74'],
+    'utilities_included': False, 'library_runpath': '$ORIGIN'}, indent=2))
 print('Private ICU 74.2:', prefix)
