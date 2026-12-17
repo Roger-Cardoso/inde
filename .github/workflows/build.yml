@@ -2,7 +2,7 @@ name: Build and test INDE
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/linux-portability-safety]
   pull_request:
   workflow_dispatch:
 
@@ -11,35 +11,55 @@ permissions:
 
 jobs:
   linux:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Ubuntu 24.04 x86_64
+            runner: ubuntu-24.04
+            image: ubuntu:24.04
+          - name: Debian 12 x86_64
+            runner: ubuntu-24.04
+            image: debian:12
+          - name: Ubuntu 24.04 ARM64
+            runner: ubuntu-24.04-arm
+            image: ubuntu:24.04
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      GTK_THEME: Adwaita
+      INDE_CI_EVIDENCE: ${{ github.workspace }}/ci-evidence
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Install dependencies
+      - name: Install dependencies in the disposable container
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes build-essential cmake ninja-build pkg-config zip \
+          apt-get update
+          apt-get install --yes build-essential cmake ninja-build pkg-config zip git ca-certificates \
             libgtkmm-4.0-dev libsoup-3.0-dev libsecret-1-0 libsqlite3-dev uuid-dev \
             libicu-dev libhunspell-dev libenchant-2-2 hunspell-pt-br libfontconfig-dev \
-            xvfb xauth xdotool xfwm4 dbus-x11 x11-xkb-utils imagemagick \
-            shared-mime-info desktop-file-utils python3-gi libgtk-3-bin
-      - name: Restore verified mandatory resources and pinned source
+            xvfb xauth xdotool xclip xfwm4 dbus-x11 x11-xkb-utils imagemagick \
+            shared-mime-info desktop-file-utils python3-gi libgtk-3-bin locales fonts-dejavu-core
+          localedef -i pt_BR -f UTF-8 pt_BR.UTF-8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Prepare an unprivileged test user
         run: |
-          python3 scripts/manutencao/restaurar-recursos-release.py
-          python3 verificar_base.py --extrair
-          python3 verificar_base.py --integrado --extrair
-      - name: Configure and build the approved native release
-        run: |
-          cmake -S cpp -B build-nativo -G Ninja -DCMAKE_BUILD_TYPE=Release -DINDE_BUILD_CORE_TESTS=ON
-          cmake --build build-nativo --parallel 2 --target inde inde_web_bridge inde_implementation_demo inde_narrative_composition_tests inde_formula_entity_tests inde_formula_group_tests inde_editor_composed_search_tests inde_text_prediction_tests inde_text_prediction_vocabulary_tests inde_inline_popup_tests
-      - name: Check focused core regressions and offline model
-        run: |
-          ctest --test-dir build-nativo -R '^(inde_narrative_composition_tests|inde_formula_entity_tests|inde_formula_group_tests|inde_editor_composed_search_tests|inde_text_prediction_tests|inde_text_prediction_vocabulary_tests|inde_inline_popup_tests)$' --output-on-failure
-          python3 tests/project_file/test_prediction_model.py -v
-          python3 tests/test_release_resources.py -v
-      - name: Check F2, middle click, continuity and project isolation
-        run: |
-          xvfb-run -a -s '-screen 0 1600x1200x24' dbus-run-session -- sh -c 'xfwm4 --compositor=off >/tmp/inde-wm-navigation.log 2>&1 & python3 tests/project_file/test_native_focused_navigation.py "$RUNNER_TEMP/navigation" --extended'
-      - name: Check page geometry, local tools and mouse workflow
-        run: |
-          xvfb-run -a -s '-screen 0 1600x1200x24' dbus-run-session -- sh -c 'xfwm4 --compositor=off >/tmp/inde-wm-layout.log 2>&1 & python3 tests/project_file/test_native_page_structure.py "$RUNNER_TEMP/layout" --extended'
+          useradd --uid 12345 --create-home --shell /bin/bash inde-ci
+          chown -R inde-ci:inde-ci "$GITHUB_WORKSPACE"
+      - name: Compile, test data safety, stage installation and exercise the desktop
+        run: runuser -u inde-ci -- bash scripts/ci/validar-linux.sh
+      - name: Preserve reports and failure diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: linux-${{ matrix.runner }}-${{ strategy.job-index }}-${{ github.run_id }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            ci-evidence/**/*.log
+            ci-evidence/**/*.json
+            ci-evidence/**/*.png
+            ci-evidence/platform.txt
+            build-nativo/Testing/Temporary/*.log
+            build-nativo/CMakeFiles/CMakeError.log

@@ -4,6 +4,7 @@ import io
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 script = Path(__file__).resolve().parents[1] / 'scripts/manutencao/restaurar-recursos-release.py'
@@ -62,6 +63,60 @@ class ReleaseResources(unittest.TestCase):
             with self.assertRaises(ValueError):
                 module.restore(archive, root / 'restored', info)
             self.assertFalse((root / 'outside').exists())
+
+    def test_parent_link_cannot_create_directories_outside_destination(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive, info = self.fixture(root, [('world/dist/data.js', b'world')])
+            outside = root / 'outside'; outside.mkdir()
+            target = root / 'restored'; target.mkdir()
+            (target / 'world').symlink_to(outside, target_is_directory=True)
+            with self.assertRaises(ValueError):
+                module.restore(archive, target, info)
+            self.assertEqual(list(outside.iterdir()), [])
+
+    def test_destination_link_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive, info = self.fixture(root, [('world/dist/data.js', b'world')])
+            outside = root / 'outside'; outside.mkdir()
+            target = root / 'restored'; target.symlink_to(outside, target_is_directory=True)
+            with self.assertRaises(ValueError):
+                module.restore(archive, target, info)
+            self.assertEqual(list(outside.iterdir()), [])
+
+    def test_leaf_link_does_not_overwrite_its_target(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive, info = self.fixture(root, [('world/dist/data.js', b'world')])
+            outside = root / 'outside'; outside.write_bytes(b'preserved')
+            target = root / 'restored/world/dist/data.js'; target.parent.mkdir(parents=True)
+            target.symlink_to(outside)
+            module.restore(archive, root / 'restored', info)
+            self.assertEqual(outside.read_bytes(), b'preserved')
+            self.assertFalse(target.is_symlink())
+            self.assertEqual(target.read_bytes(), b'world')
+
+    def test_disk_full_preserves_existing_file_and_cleans_temporary(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive, info = self.fixture(root, [('world/dist/data.js', b'world')])
+            target = root / 'restored/world/dist/data.js'; target.parent.mkdir(parents=True)
+            target.write_bytes(b'preserved')
+            with mock.patch.object(module.os, 'fsync', side_effect=OSError(28, 'No space left on device')):
+                with self.assertRaises(OSError):
+                    module.restore(archive, root / 'restored', info)
+            self.assertEqual(target.read_bytes(), b'preserved')
+            self.assertEqual(list(target.parent.iterdir()), [target])
+
+    def test_oversized_member_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive, info = self.fixture(root, [('world/dist/data.js', b'world')])
+            with mock.patch.object(module, 'MAX_RESOURCE_BYTES', 4):
+                with self.assertRaises(ValueError):
+                    module.restore(archive, root / 'restored', info)
+            self.assertFalse((root / 'restored').exists())
 
 
 if __name__ == '__main__':

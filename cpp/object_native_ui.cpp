@@ -777,6 +777,12 @@ struct ObjectDocumentEditor::Impl {
     side_scroll.set_child(sidebar);
     sidebar.set_margin(6);
     side_scroll.set_size_request(240, -1);
+    // Only the active surface determines its minimum size. Hidden output and
+    // draft editors may need more space than the writing/tools surface.
+    inspector_stack.set_hhomogeneous(false);
+    inspector_stack.set_vhomogeneous(false);
+    stack.set_hhomogeneous(false);
+    stack.set_vhomogeneous(false);
     inspector_stack.add(side_scroll, "tools");
     side_revealer.set_child(inspector_stack);
     side_revealer.set_transition_duration(0);

@@ -7,6 +7,10 @@ root=Path(sys.argv[1]).resolve();root.mkdir(parents=True,exist_ok=False)
 env=native_environment(root/'profile',BASE)
 env.update(INDE_PROBE_FAST='1',GDK_BACKEND='x11',GSK_RENDERER='cairo',GTK_A11Y='none',GTK_USE_PORTAL='0',G_DEBUG='fatal-criticals')
 for k,v in [('XDG_CONFIG_HOME','config'),('XDG_DATA_HOME','data'),('XDG_STATE_HOME','state'),('XDG_CACHE_HOME','cache')]:env[k]=str(root/v)
+if os.environ.get('INDE_AUDIT_FONT'):
+ settings=root/'config/gtk-4.0/settings.ini';settings.parent.mkdir(parents=True)
+ settings.write_text('[Settings]\ngtk-font-name='+os.environ['INDE_AUDIT_FONT']+'\n')
+(root/'environment.json').write_text(json.dumps({k:env.get(k) for k in ('LANG','LC_ALL','GTK_THEME','GDK_SCALE','GDK_DPI_SCALE','INDE_AUDIT_FONT')},indent=2))
 subprocess.run(['setxkbmap','-layout','us'],env=env,check=True,capture_output=True)
 extended='--extended' in sys.argv[2:]
 if extended:
@@ -60,6 +64,8 @@ def launch():
  s=wait(lambda s:'window' in s and not s.get('file_task',{}).get('active'),'Abrir');x('windowfocus','--sync',s['window']);x('windowsize',s['window'],1500,1100);time.sleep(1)
 
 routes=[('obras',('1',)),('plano',('2','1')),('personagens',('2','2')),('relacoes',('2','3')),('tempo',('2','4','1')),('calendarios',('2','4','2')),('cronologia',('2','4','3')),('mapas',('2','5')),('biblioteca',('3','1')),('comic',('3','3')),('revisao',('4',)),('manuscrito',('5',))]+[('publicar-'+str(i),('6',str(i))) for i in range(1,7)]
+if os.environ.get('INDE_AUDIT_ROUTES'):
+ routes=[r for r in routes if r[0] in os.environ['INDE_AUDIT_ROUTES'].split(',')]
 results=[]
 def geometry():
  raw=subprocess.run(['xdotool','getwindowgeometry','--shell',str(state()['window'])],env=env,capture_output=True,text=True,check=True).stdout
@@ -73,7 +79,7 @@ try:
   for label,path in routes:
    menu(*path);wait(lambda s:not controls(s,name='native-navigation-heading'),'Destino '+label);x('windowsize',state()['window'],width,height);time.sleep(.8)
    shot(str(width)+'-'+label)
-   g=geometry();check(g['WIDTH']<=width+2 and g['HEIGHT']<=height+2,'Janela respeita '+str(width)+'x'+str(height)+' em '+label)
+   g=geometry();check(g['WIDTH']<=width+2 and g['HEIGHT']<=height+2,'Janela respeita '+str(width)+'x'+str(height)+' em '+label+'; obtida '+str(g))
    name=critical.get(label,'native-publication-pages' if label.startswith('publicar') else None)
    if name:
     c=wait(lambda s:controls(s,name=name),'Instrumentos '+label)
@@ -86,7 +92,8 @@ try:
   menu('3','1');wait(lambda s:controls(s,label=title),'Biblioteca');click(label=title);wait(lambda s:bool(s.get('objects')),'Folha')
   for tab in ['text','semantic','structure','composition']:
    click(name='specialty-'+tab);time.sleep(.5)
-   g=geometry();check(g['WIDTH']<=width+2 and g['HEIGHT']<=height+2,'Editor '+tab+' respeita janela '+str(width))
+   g=geometry();shot(str(width)+'-editor-'+tab)
+   check(g['WIDTH']<=width+2 and g['HEIGHT']<=height+2,'Editor '+tab+' respeita janela '+str(width)+'x'+str(height)+'; obtida '+str(g))
    check(inside(controls(state(),name='native-editor-view-tools')[0],g),'Barra local do editor cabe em '+str(width))
    check(all(controls(state(),name='specialty-'+t) for t in ['text','semantic','structure','composition']),'Abas diretamente acessíveis em '+str(width))
    nav=controls(state(),name='editor-navigation');check(not nav or nav[0]['width']<=310,'Painel local conserva espaço para o texto em '+str(width))
@@ -107,6 +114,8 @@ try:
  key('ctrl+s');wait(lambda s:not s.get('file_task',{}).get('active'),'Salvar');key('ctrl+q');check(app.wait(timeout=60)==0,'Encerramento limpo')
  (root/'pages.json').write_text(json.dumps(results,ensure_ascii=False,indent=2));(root/'result.json').write_text(json.dumps({'passed':checks},ensure_ascii=False,indent=2))
 except Exception:
+ shot('failure')
+ (root/'failure-geometry.json').write_text(json.dumps(geometry(),indent=2))
  (root/'failure.json').write_text(json.dumps(state(),ensure_ascii=False,indent=2));raise
 finally:
  if app and app.poll() is None:os.killpg(app.pid,signal.SIGTERM);app.wait(timeout=15)
