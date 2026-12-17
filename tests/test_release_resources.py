@@ -118,6 +118,35 @@ class ReleaseResources(unittest.TestCase):
                     module.restore(archive, root / 'restored', info)
             self.assertFalse((root / 'restored').exists())
 
+    def test_insufficient_space_preserves_existing_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive, info = self.fixture(root, [('world/dist/data.js', b'world')])
+            target = root / 'restored/world/dist/data.js'; target.parent.mkdir(parents=True)
+            target.write_bytes(b'preserved')
+            capacity = mock.Mock(f_bavail=0, f_frsize=4096)
+            with mock.patch.object(module.os, 'fstatvfs', return_value=capacity):
+                with self.assertRaises(OSError):
+                    module.restore(archive, root / 'restored', info)
+            self.assertEqual(target.read_bytes(), b'preserved')
+            self.assertEqual(list(target.parent.iterdir()), [target])
+
+    def test_download_size_limit_checks_stream_even_without_content_length(self):
+        with tempfile.TemporaryDirectory() as folder:
+            response = io.BytesIO(b'too large'); response.headers = {}
+            with mock.patch.object(module, 'urlopen', return_value=response), \
+                 mock.patch.object(module, 'MAX_ARCHIVE_BYTES', 4):
+                with self.assertRaises(ValueError):
+                    module.download('https://example.invalid/', Path(folder) / 'download')
+
+    def test_download_rejects_oversized_header_before_writing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            response = io.BytesIO(b''); response.headers = {'Content-Length': str(module.MAX_ARCHIVE_BYTES + 1)}
+            with mock.patch.object(module, 'urlopen', return_value=response):
+                with self.assertRaises(ValueError):
+                    module.download('https://example.invalid/', Path(folder) / 'download')
+            self.assertFalse((Path(folder) / 'download').exists())
+
 
 if __name__ == '__main__':
     unittest.main()

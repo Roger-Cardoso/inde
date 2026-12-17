@@ -63,3 +63,4 @@ jobs:
             ci-evidence/platform.txt
             build-nativo/Testing/Temporary/*.log
             build-nativo/CMakeFiles/CMakeError.log
+            build-linux-sanitize/Testing/Temporary/*.log

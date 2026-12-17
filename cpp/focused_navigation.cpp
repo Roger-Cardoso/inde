@@ -5,8 +5,9 @@ FocusedNavigation::FocusedNavigation():Gtk::Box(Gtk::Orientation::VERTICAL,14) {
   heading_.set_name("native-navigation-heading");location_.set_name("native-navigation-location");
   location_.set_xalign(0);location_.add_css_class("dim-label");append(location_);
   heading_.set_xalign(0);heading_.add_css_class("title-2");append(heading_);
-  choices_.set_column_homogeneous(true);choices_.set_column_spacing(10);choices_.set_row_spacing(8);append(choices_);
+  // Keep the way back before the scrollable list, including with large fonts.
   resume_.set_name("native-navigation-resume");resume_.signal_clicked().connect([this]{if(activate)activate("resume");});append(resume_);
+  choices_.set_column_homogeneous(true);choices_.set_column_spacing(10);choices_.set_row_spacing(8);append(choices_);
   instruments_button_.set_name("native-navigation-instruments");instruments_button_.signal_clicked().connect([this]{show("instruments");});append(instruments_button_);
   hint_.set_text("Números escolhem · Esc volta · F2 ou clique da roda fecha");hint_.set_xalign(0);hint_.set_wrap(true);hint_.add_css_class("dim-label");append(hint_);
 }

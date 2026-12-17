@@ -50,6 +50,7 @@ No checkout preparado:
 
 ```sh
 python3 scripts/manutencao/montar-pacote-linux.py \
+  --base-linux ubuntu-24.04 \
   --build build-nativo \
   --saida build-nativo/distribuicao/meu-candidato.tar.gz
 ```

@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import secrets
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -16,6 +17,8 @@ BASE = Path(__file__).resolve().parents[2]
 MANIFEST = BASE / 'metadata/RECURSOS-CARTOGRAFIA-0.3.0-alpha.1.json'
 MAX_RESOURCE_BYTES = 512 * 1024 * 1024
 MAX_TOTAL_BYTES = 2 * 1024 * 1024 * 1024
+MAX_ARCHIVE_BYTES = 768 * 1024 * 1024
+DISK_RESERVE_BYTES = 16 * 1024 * 1024
 
 
 @contextmanager
@@ -42,6 +45,9 @@ def resource_parent(destination, relative):
 
 
 def restore_file(tar, member, parent, name, checksum):
+    available = os.fstatvfs(parent)
+    if available.f_bavail * available.f_frsize < member.size + DISK_RESERVE_BYTES:
+        raise OSError(28, 'Espaço insuficiente para restaurar o recurso com segurança.')
     temporary = '.inde-recurso-' + secrets.token_hex(16)
     fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW |
                  os.O_CLOEXEC, 0o644, dir_fd=parent)
@@ -77,6 +83,23 @@ def digest(path):
         for block in iter(lambda: stream.read(1024 * 1024), b''):
             h.update(block)
     return h.hexdigest()
+
+
+def download(url, archive):
+    with urlopen(url, timeout=120) as response:
+        length = response.headers.get('Content-Length')
+        expected_size = int(length) if length is not None else MAX_ARCHIVE_BYTES
+        if not 0 <= expected_size <= MAX_ARCHIVE_BYTES:
+            raise ValueError('O download excede o limite do pacote aprovado.')
+        if shutil.disk_usage(archive.parent).free < expected_size + DISK_RESERVE_BYTES:
+            raise OSError(28, 'Espaço insuficiente para baixar o pacote de recursos.')
+        total = 0
+        with archive.open('wb') as output:
+            for block in iter(lambda: response.read(1024 * 1024), b''):
+                total += len(block)
+                if total > MAX_ARCHIVE_BYTES:
+                    raise ValueError('O download excede o limite do pacote aprovado.')
+                output.write(block)
 
 
 def restore(archive, destination, spec, verify_only=False):
@@ -129,9 +152,7 @@ def main():
         archive = args.pacote.resolve() if args.pacote else Path(folder) / 'release.tar.gz'
         if not args.pacote:
             print('Baixando uma vez os recursos da versão aprovada (~694 MiB).', flush=True)
-            with urlopen(spec['url'], timeout=120) as response, archive.open('wb') as output:
-                for block in iter(lambda: response.read(1024 * 1024), b''):
-                    output.write(block)
+            download(spec['url'], archive)
         count = restore(archive, root / 'mapas', spec, args.verificar_pacote)
         print(f'{count} recursos verificados' + ('.' if args.verificar_pacote else ' e restaurados. O aplicativo funciona offline.'))
 

@@ -22,9 +22,21 @@ python3 verificar_base.py --extrair
 python3 verificar_base.py --integrado --extrair
 cmake -S cpp -B build-nativo -G Ninja -DCMAKE_BUILD_TYPE=Release -DINDE_BUILD_CORE_TESTS=ON
 cmake --build build-nativo --parallel 2
+case "$(. /etc/os-release; echo "$ID-$VERSION_ID")" in
+  ubuntu-24.04) abi_base=ubuntu-24.04 ;;
+  debian-12) abi_base=debian-12 ;;
+  *) echo 'Base Linux sem perfil de ABI registrado'; exit 1 ;;
+esac
+python3 scripts/manutencao/verificar-abi-linux.py --base "$abi_base" \
+  build-nativo/inde-especial build-nativo/inde_web_bridge build-nativo/inde_implementation_demo > "$evidence/abi.json"
 ctest --test-dir build-nativo --output-on-failure -j2
 python3 tests/project_file/test_prediction_model.py -v
 python3 tests/test_release_resources.py -v
+python3 tests/test_linux_abi.py -v
+cmake -S tests/project_file -B build-linux-sanitize -G Ninja -DCMAKE_BUILD_TYPE=Debug -DP5_SANITIZE=ON
+cmake --build build-linux-sanitize --parallel 2
+ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
+  ctest --test-dir build-linux-sanitize --output-on-failure
 xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp' dbus-run-session -- \
   sh -c 'xfwm4 --compositor=off >"$INDE_CI_EVIDENCE/wm-navigation.log" 2>&1 & python3 tests/project_file/test_native_focused_navigation.py "$INDE_CI_EVIDENCE/navigation" --extended'
 xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp' dbus-run-session -- \

@@ -114,8 +114,11 @@ try:
  key('ctrl+s');wait(lambda s:not s.get('file_task',{}).get('active'),'Salvar');key('ctrl+q');check(app.wait(timeout=60)==0,'Encerramento limpo')
  (root/'pages.json').write_text(json.dumps(results,ensure_ascii=False,indent=2));(root/'result.json').write_text(json.dumps({'passed':checks},ensure_ascii=False,indent=2))
 except Exception:
- shot('failure')
- (root/'failure-geometry.json').write_text(json.dumps(geometry(),indent=2))
+ try:
+  shot('failure')
+  (root/'failure-geometry.json').write_text(json.dumps(geometry(),indent=2))
+ except Exception as diagnostic_error:
+  (root/'diagnostic-error.txt').write_text(str(diagnostic_error))
  (root/'failure.json').write_text(json.dumps(state(),ensure_ascii=False,indent=2));raise
 finally:
  if app and app.poll() is None:os.killpg(app.pid,signal.SIGTERM);app.wait(timeout=15)

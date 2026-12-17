@@ -8,6 +8,7 @@ from pathlib import Path
 import platform
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 
@@ -28,6 +29,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build', type=Path, default=Path('build-nativo'))
     parser.add_argument('--saida', type=Path, required=True)
+    parser.add_argument('--base-linux', choices=('ubuntu-24.04', 'debian-12'), required=True,
+                        help='Base mínima verificada para os requisitos do executável')
     parser.add_argument('--demo-secoes', type=Path,
                         help='Projeto fictício .inde, incluído como modelo de teste isolado')
     parser.add_argument('--corte-secoes', default='SN-02')
@@ -43,6 +46,12 @@ def main():
     guide = args.roteiro_secoes.resolve() if args.roteiro_secoes else Path(__file__).resolve().parents[2] / 'docs/roteiros/SECOES-NARRATIVAS-SN-02.md'
     if demo and not guide.is_file():
         parser.error('O roteiro de demonstração deve existir.')
+    # Refuse a compiler/runtime newer than the advertised distribution before
+    # installing or creating a package. This only inspects ELF metadata.
+    abi_checker = Path(__file__).with_name('verificar-abi-linux.py')
+    abi = json.loads(subprocess.check_output([
+        sys.executable, str(abi_checker), '--base', args.base_linux,
+        str(build / 'inde-especial'), str(build / 'inde_web_bridge')], text=True))
     # Required desktop gate includes actual installed service diagnostics.
     run('cmake', '--build', build, '--target', 'inde_distribution_checks', '-j2')
     with tempfile.TemporaryDirectory(prefix='inde-pacote-') as temporary:
@@ -209,6 +218,7 @@ os.execve(launcher, [str(launcher), str(project)], env)
         (package / 'BIBLIOTECAS.json').write_text(json.dumps({
             'architecture': platform.machine(), 'build_system': baseline,
             'libc': list(platform.libc_ver()), 'linked_libraries': dependencies,
+            'linux_baseline': args.base_linux, 'binary_requirements': abi,
             'runtime_additions': ['Python 3', 'libsecret-1.so.0', 'xdg-open', 'zip', 'Secret Service'],
             'libraries_bundled': False}, indent=2, ensure_ascii=False) + '\n')
         files = {}
