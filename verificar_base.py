@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tarfile
 import argparse
+from inde_safe_files import extract_pinned_source
 
 BASE = Path(__file__).resolve().parent
 
@@ -23,7 +24,7 @@ def extract():
     root = BASE / 'fontes/inde-schema28'
     root.mkdir(parents=True, exist_ok=True)
     with tarfile.open(archive) as source:
-        source.extractall(root, filter='data')
+        extract_pinned_source(source, root)
     return verify()
 
 
@@ -56,7 +57,7 @@ def verify_integrated(extract_source=False):
     if extract_source:
         root.mkdir(parents=True, exist_ok=True)
         with tarfile.open(archive) as source:
-            source.extractall(root, filter='data')
+            extract_pinned_source(source, root)
     actual = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
               for p in root.rglob('*') if p.is_file() and '__pycache__' not in p.parts}
     if actual != identity['arquivos_integrados']:

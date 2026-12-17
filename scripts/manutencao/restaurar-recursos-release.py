@@ -1,80 +1,26 @@
 #!/usr/bin/env python3
 """Restore mandatory cartographic assets from a verified INDE release, once."""
 import argparse
-from contextlib import contextmanager
 import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
-import secrets
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 from urllib.request import urlopen
 
 BASE = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(BASE))
+from inde_safe_files import resource_parent, restore_file, verify_file
 MANIFEST = BASE / 'metadata/RECURSOS-CARTOGRAFIA-0.3.0-alpha.1.json'
 MAX_RESOURCE_BYTES = 512 * 1024 * 1024
 MAX_TOTAL_BYTES = 2 * 1024 * 1024 * 1024
 MAX_ARCHIVE_BYTES = 768 * 1024 * 1024
 DISK_RESERVE_BYTES = 16 * 1024 * 1024
 
-
-@contextmanager
-def resource_parent(destination, relative):
-    """Walk with directory descriptors: never follow links or reopen a checked path."""
-    path = Path(os.path.abspath(destination))
-    descriptor = os.open('/', os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
-    try:
-        for part in (*path.parts[1:], *relative.parts[:-1]):
-            try:
-                os.mkdir(part, mode=0o755, dir_fd=descriptor)
-            except FileExistsError:
-                pass
-            try:
-                child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW |
-                                os.O_CLOEXEC, dir_fd=descriptor)
-            except OSError as error:
-                raise ValueError('Destino de recursos contém link ou pasta inválida: ' + part) from error
-            os.close(descriptor)
-            descriptor = child
-        yield descriptor
-    finally:
-        os.close(descriptor)
-
-
-def restore_file(tar, member, parent, name, checksum):
-    available = os.fstatvfs(parent)
-    if available.f_bavail * available.f_frsize < member.size + DISK_RESERVE_BYTES:
-        raise OSError(28, 'Espaço insuficiente para restaurar o recurso com segurança.')
-    temporary = '.inde-recurso-' + secrets.token_hex(16)
-    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW |
-                 os.O_CLOEXEC, 0o644, dir_fd=parent)
-    try:
-        with os.fdopen(fd, 'wb') as output:
-            verify_file(tar, member, checksum, output)
-            output.flush()
-            os.fsync(output.fileno())
-        # Replaces the directory entry itself, including a leaf symlink, never its target.
-        os.replace(temporary, name, src_dir_fd=parent, dst_dir_fd=parent)
-        os.fsync(parent)
-    finally:
-        try:
-            os.unlink(temporary, dir_fd=parent)
-        except FileNotFoundError:
-            pass
-
-
-def verify_file(tar, member, checksum, output=None):
-    h = hashlib.sha256()
-    with tar.extractfile(member) as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b''):
-            h.update(block)
-            if output is not None:
-                output.write(block)
-    if h.hexdigest() != checksum:
-        raise ValueError('Recurso divergente: ' + member.name)
 
 
 def digest(path):

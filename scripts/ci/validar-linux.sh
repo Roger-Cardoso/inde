@@ -33,6 +33,7 @@ ctest --test-dir build-nativo --output-on-failure -j2
 python3 tests/project_file/test_prediction_model.py -v
 python3 tests/test_release_resources.py -v
 python3 tests/test_linux_abi.py -v
+python3 tests/test_safe_source_extract.py -v
 cmake -S tests/project_file -B build-linux-sanitize -G Ninja -DCMAKE_BUILD_TYPE=Debug -DP5_SANITIZE=ON
 cmake --build build-linux-sanitize --parallel 2
 ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \

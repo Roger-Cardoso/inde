@@ -1,9 +1,11 @@
 """Native F2 navigation and continuity through real input, isolated fixtures."""
-import json,os,signal,subprocess,sys,time
+import hashlib,json,os,signal,subprocess,sys,time
 from pathlib import Path
 BASE=Path(__file__).resolve().parents[2];sys.path.insert(0,str(BASE))
 from ambiente import native_environment
 root=Path(sys.argv[1]).resolve();root.mkdir(parents=True,exist_ok=False)
+executable=Path(os.environ.get('INDE_TEST_EXECUTABLE',BASE/'build-nativo/inde-especial')).resolve()
+(root/'binary.json').write_text(json.dumps({'executable':str(executable),'sha256':hashlib.sha256(executable.read_bytes()).hexdigest()},indent=2))
 env=native_environment(root/'profile',BASE)
 env.update(INDE_PROBE_FAST='1',GDK_BACKEND='x11',GSK_RENDERER='cairo',GTK_A11Y='none',GTK_USE_PORTAL='0',G_DEBUG='fatal-criticals')
 for k,v in [('XDG_CONFIG_HOME','config'),('XDG_DATA_HOME','data'),('XDG_STATE_HOME','state'),('XDG_CACHE_HOME','cache')]:env[k]=str(root/v)
@@ -56,7 +58,7 @@ def menu(*path):
 def shot(name):subprocess.run(['import','-window','root',str(root/(name+'.png'))],env=env,check=True,capture_output=True);(root/(name+'.json')).write_text(json.dumps(state(),ensure_ascii=False,indent=2))
 def launch():
  global app,log
- observer.unlink(missing_ok=True);log=(root/('app-'+str(len(checks))+'.log')).open('w');app=subprocess.Popen([str(BASE/'build-nativo/inde-especial'),'--arquivo-usabilidade',str(packet),str(observer)],env=env,stdout=log,stderr=log,start_new_session=True)
+ observer.unlink(missing_ok=True);log=(root/('app-'+str(len(checks))+'.log')).open('w');app=subprocess.Popen([str(executable),'--arquivo-usabilidade',str(packet),str(observer)],env=env,stdout=log,stderr=log,start_new_session=True)
  s=wait(lambda s:'window' in s and not s.get('file_task',{}).get('active'),'Abrir');x('windowfocus','--sync',s['window']);x('windowsize',s['window'],1500,1100);time.sleep(1)
 def close():
  key('ctrl+s');wait(lambda s:not s.get('file_task',{}).get('active'),'Salvar');time.sleep(1);key('ctrl+q');check(app.wait(timeout=60)==0,'Encerramento limpo');log.close()
