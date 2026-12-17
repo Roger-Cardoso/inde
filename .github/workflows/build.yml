@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: linux-compatibility-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   linux:
     name: ${{ matrix.name }}
@@ -36,7 +40,7 @@ jobs:
       - name: Install dependencies in the disposable container
         run: |
           apt-get update
-          apt-get install --yes build-essential cmake ninja-build pkg-config zip git ca-certificates \
+          apt-get install --yes build-essential cmake ninja-build pkg-config zip git ca-certificates patchelf \
             libgtkmm-4.0-dev libsoup-3.0-dev libsecret-1-0 libsqlite3-dev uuid-dev \
             libicu-dev libhunspell-dev libenchant-2-2 hunspell-pt-br libfontconfig-dev \
             xvfb xauth xdotool xclip xfwm4 dbus-x11 x11-xkb-utils imagemagick \
@@ -64,3 +68,5 @@ jobs:
             build-nativo/Testing/Temporary/*.log
             build-nativo/CMakeFiles/CMakeError.log
             build-linux-sanitize/Testing/Temporary/*.log
+            ci-evidence/package/*.tar.gz
+            ci-evidence/package/*.json

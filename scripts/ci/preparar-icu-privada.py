@@ -38,5 +38,8 @@ subprocess.run([str(root / 'source/icu/source/runConfigureICU'), 'Linux',
                 '--disable-samples', '--disable-extras'], cwd=build, check=True)
 subprocess.run(['make', '-j2'], cwd=build, check=True)
 subprocess.run(['make', 'install'], cwd=build, check=True)
+for name in ('icudata', 'icuuc', 'icui18n'):
+    subprocess.run(['patchelf', '--set-rpath', '$ORIGIN',
+                    str(prefix / 'lib' / ('lib' + name + '.so.74.2'))], check=True)
 shutil.copyfile(root / 'source/icu/LICENSE', prefix / 'ICU-LICENSE.txt')
 print('Private ICU 74.2:', prefix)

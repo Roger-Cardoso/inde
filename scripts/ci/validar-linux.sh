@@ -54,3 +54,30 @@ xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp' dbus-run-session -- \
 INDE_AUDIT_ROUTES=biblioteca INDE_AUDIT_FONT='Sans 12' INDE_AUDIT_SIZES=960x700 \
   xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp' dbus-run-session -- \
   sh -c 'xfwm4 --compositor=off >"$INDE_CI_EVIDENCE/wm-font.log" 2>&1 & python3 tests/project_file/test_native_page_structure.py "$INDE_CI_EVIDENCE/font12" --extended'
+
+# Build a transportable candidate after the source and sanitizer gates passed.
+mkdir -p "$evidence/package"
+python3 scripts/manutencao/montar-pacote-linux.py --build build-nativo \
+  --base-linux "$abi_base" --saida "$evidence/package/INDE-$abi_base-$(uname -m)-candidato.tar.gz" \
+  --demo-secoes "$evidence/navigation/fixture/DEMONSTRACAO.inde" --corte-secoes IR-01 \
+  --roteiro-secoes docs/roteiros/IMPLEMENTACAO-E-REPARO-IR01.md
+# Exercise the installed launcher and its own resources, independent of the build.
+python3 - "$evidence" <<'PY_EXTRACT'
+import sys,tarfile
+from pathlib import Path
+from inde_safe_files import resource_parent,restore_file
+root=Path(sys.argv[1])
+archive,=(root/'package').glob('*.tar.gz')
+with tarfile.open(archive) as tar:
+    for member in tar:
+        if member.isdir():continue
+        path=Path(member.name)
+        if not member.isfile() or path.is_absolute() or '..' in path.parts:
+            raise ValueError('Unexpected candidate member')
+        with resource_parent(root/'installed',path) as parent:
+            restore_file(tar,member,parent,path.name,None,0o755 if member.mode & 0o111 else 0o644)
+PY_EXTRACT
+export INDE_TEST_EXECUTABLE="$evidence/installed/INDE-linux-$(uname -m)-candidato/bin/inde"
+unset LD_LIBRARY_PATH
+xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp' dbus-run-session -- \
+  sh -ec 'xfwm4 --compositor=off >"$INDE_CI_EVIDENCE/wm-installed.log" 2>&1 & python3 tests/project_file/test_native_focused_navigation.py "$INDE_CI_EVIDENCE/installed-navigation" --extended; python3 tests/project_file/test_native_page_structure.py "$INDE_CI_EVIDENCE/installed-layout" --extended'

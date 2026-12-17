@@ -195,7 +195,7 @@ os.execve(launcher, [str(launcher), str(project)], env)
             (package/'Abrir-INDE-Implementacao-e-Reparo').chmod(0o755)
             (package/'Abrir-INDE-Seções').unlink()
             (package/'LEIA-ME.txt').write_text(
-                'INDE — Implementação e Reparo IR-01 r4\n\n'
+                'INDE — Implementação e Reparo IR-01 · candidato de compatibilidade Linux\n\n'
                 'Abra ./Abrir-INDE-Implementacao-e-Reparo para testar os dados fictícios.\n'
                 'A primeira abertura cria cópias e um perfil isolado; as seguintes retomam a mesma execução.\n'
                 'Use --nova para começar outro teste, ou --outro-projeto para conferir o isolamento.\n'
