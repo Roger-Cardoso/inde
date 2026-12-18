@@ -115,7 +115,7 @@ std::string WritingWorkspace::semantic_hint_at(std::size_t pos) {
       const auto target = std::find_if(
           d.semantics.annotations.begin(), d.semantics.annotations.end(),
           [&](const auto &v) { return v.id == id; });
-      out += "\n" +
+      out += std::string("\n") +
              std::string(
                  r.type_key == "inde.semantic.response-to"
                      ? (outgoing ? "Respondendo a: " : "Recebe resposta de: ")
@@ -133,7 +133,7 @@ std::string WritingWorkspace::semantic_hint_at(std::size_t pos) {
     incoming.limit = 3;
     const auto external = service_.writing().semantic_relations(incoming);
     for (const auto &r : external.rows)
-      out += "\n" +
+      out += std::string("\n") +
              std::string(r.type_key == "inde.semantic.response-to"
                              ? "Resposta recebida de: "
                              : "Conexão recebida de: ") +
@@ -171,7 +171,7 @@ std::string WritingWorkspace::semantic_hint_at(std::size_t pos) {
         const auto section = std::find_if(
             index.sections().begin(), index.sections().end(),
             [&](const auto &s) { return s.id == context.origins[i]; });
-        out += "\n" + std::string(labels[i]) + ": " +
+        out += std::string("\n") + std::string(labels[i]) + ": " +
                Glib::ustring(context.values[i]).substr(0, 100).raw();
         if (section != index.sections().end())
           out += " · de " + section->name;

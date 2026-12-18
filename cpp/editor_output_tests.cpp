@@ -41,7 +41,7 @@ int main() {
     auto doc = service.writing().create_document("Saída <segura>");
     doc.content = "Lia & Raul <não são HTML>.\n";
     for (int i = 0; i < 80; ++i)
-      doc.content += "Parágrafo " + std::to_string(i) +
+      doc.content += std::string("Parágrafo ") + std::to_string(i) +
                      " — memória e contexto. Uma linha útil para conferir "
                      "paginação, UTF-8 e preservação do manuscrito.\n";
     doc.content += "Última linha.";

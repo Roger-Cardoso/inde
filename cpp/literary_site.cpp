@@ -80,7 +80,7 @@ std::string page(std::string html, const Site &site, const std::string &folder,
   if (!site.origin.empty())
     extra += canonical(site.origin, url) + "\n";
   if (!chapter.empty())
-    extra += "<meta name=\"literature-capitulo\" content=\"" + escape_html(chapter) + "\">\n";
+    extra += std::string("<meta name=\"literature-capitulo\" content=\"") + escape_html(chapter) + "\">\n";
   insert_head(html, extra);
   replace_all(html, "href=\"#", "href=\"" + url + "#");
   return html;

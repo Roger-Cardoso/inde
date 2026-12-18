@@ -220,7 +220,7 @@ EarthBlock topology(const V &data, const V &meta, bool biomes,
         if (!label.empty()) label += " ↔ ";
         label += text(features.at(static_cast<std::size_t>(owner.as_integer())), "name");
       }
-      label += " · " + text(meta, "iso") + " " + text(meta, "level");
+      label += std::string(" · ") + text(meta, "iso") + " " + text(meta, "level");
       const auto year = maybe_text(meta, "year");
       if (!year.empty()) label += " · " + year;
       output.push_back({projected(bounds.at(i)), style, 0, 0, std::move(label), {}, {std::move(paths[i])}});
@@ -341,9 +341,9 @@ EarthBlock hydro(std::string_view bytes, double scale) {
     const auto style = row.at(0).as_integer() == 1 ? EarthStyle::HydroLake : EarthStyle::River;
     auto label = row.at(6).as_string();
     if (label.empty()) label = style == EarthStyle::HydroLake ? "Lago" : "Rio";
-    label += " · " + std::to_string(id);
+    label += std::string(" · ") + std::to_string(id);
     if (style == EarthStyle::River && !row.at(7).is_null() && row.at(7).as_integer() > 0)
-      label += " · jusante " + std::to_string(row.at(7).as_integer());
+      label += std::string(" · jusante ") + std::to_string(row.at(7).as_integer());
     EarthFeature result{scaled_box(row.at(4), scale), style, static_cast<int>(row.at(3).as_integer()),
                         id, std::move(label), {}, {}};
     for (const auto &part : row.at(5).as_array())

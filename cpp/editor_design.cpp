@@ -367,7 +367,7 @@ std::string css(const Properties &p, bool paragraph) {
   if (flag(p, "text_shadow") && !shadows.empty())
     out += "text-shadow:" + shadows.front() + ";";
   if (text(p, "ink") != "transparent")
-    out += "color:" + text(p, "ink") + ";";
+    out += std::string("color:") + text(p, "ink") + ";";
   if (!text(p, "font_family").empty())
     out += "font-family:" + font(text(p, "font_family")) + ";";
   if (number(p, "font_size") > 0)

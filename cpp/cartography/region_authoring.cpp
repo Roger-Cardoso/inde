@@ -180,7 +180,7 @@ RegionPackage cut_atlas(const EarthFrame &frame,const EarthViewport &view,
     ".\nCamadas selecionadas: ";
   for (const auto &spec:map_themes)
     if (display.layers&theme_bit(spec.id)) r.source+=std::string(spec.name)+"; ";
-  r.source+="\nFiltro de bioma "+std::to_string(display.biome)+
+  r.source+=std::string("\nFiltro de bioma ")+std::to_string(display.biome)+
     (display.adm2?"; ADM2 ligado.":"; ADM2 desligado.")+
     "\nGeometria do nível de detalhe carregado; recorte da vista sem halo. A referência é preservada antes da edição.";
   std::size_t vertices=0;

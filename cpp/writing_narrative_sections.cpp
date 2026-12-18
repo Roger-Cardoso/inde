@@ -141,7 +141,7 @@ void WritingWorkspace::preview_narrative_structure(const std::string &id,bool me
           const auto original=std::find_if(index.sections().begin(),index.sections().end(),[&](const auto &s){return s.id==second;});
           text+="\nSegunda seção: "+original->name+"\nAntes: "+describe(index,*original);
           text+=policy->get_active()?"\nDepois: uma seção com a segunda preservada como passagem interna. Valores herdados que mudariam serão fixados nessa passagem.":"\nDepois: o segundo agrupamento será retirado. Filhos e objetos passam à primeira; campos locais dos filhos permanecem.";
-        }else text+="\nDepois: duas seções irmãs. O nome da primeira permanece; a segunda se chama Continuação. Filhos à direita passam à segunda.\nObjetos próprios: "+std::to_string(first.objects.size())+(objects->get_active()?" na segunda parte.":" na primeira parte.");
+        }else text+=std::string("\nDepois: duas seções irmãs. O nome da primeira permanece; a segunda se chama Continuação. Filhos à direita passam à segunda.\nObjetos próprios: ")+std::to_string(first.objects.size())+(objects->get_active()?" na segunda parte.":" na primeira parte.");
         // Resolve against the candidate hierarchy, including a preserved passage.
         const auto c=next.at(first.start);
         const auto second_position=merge?std::find_if(index.sections().begin(),index.sections().end(),[&](const auto &s){return s.id==second;})->start:before.selection.cursor;

@@ -81,7 +81,7 @@ std::string vocabulary_stamp(const std::filesystem::path &database) {
        {database, std::filesystem::path(database.string() + "-wal")}) {
     struct stat st {};
     if (::stat(p.c_str(), &st) == 0)
-      stamp += ":" + std::to_string(st.st_ino) + ":" +
+      stamp += std::string(":") + std::to_string(st.st_ino) + ":" +
                std::to_string(st.st_size) + ":" +
                std::to_string(st.st_mtim.tv_sec) + ":" +
                std::to_string(st.st_mtim.tv_nsec) + ":" +

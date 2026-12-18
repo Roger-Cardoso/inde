@@ -59,7 +59,7 @@ private:
     if(work_mode_){if(!current_chapter_.empty()&&!id.empty())ready_choices_[current_chapter_]=current_review_.at("candidates").at(id).at("convertible").as_boolean();selected=choices_.size()==report_.at("chapters").as_array().size();for(const auto &[key,value]:choices_)selected=selected&&!value.empty()&&ready_choices_[key];}
     convert_.set_sensitive(selected&&!job_&&!converted_);std::string status=current_review_.at("equal").as_boolean()?"As fontes são equivalentes. Escolha explicitamente qual usar.":"Há diferenças de texto ou recursos. Confira os dois lados antes de escolher.";
     if(!id.empty()&&!current_review_.at("candidates").at(id).at("convertible").as_boolean())status="Esta fonte contém recursos sem tradutor; a conversão está bloqueada.";
-    if(work_mode_){status+=" Escolhas registradas: "+std::to_string(choices_.size())+" de "+std::to_string(report_.at("chapters").as_array().size())+" capítulos.";}status_.set_text(status);
+    if(work_mode_){status+=std::string(" Escolhas registradas: ")+std::to_string(choices_.size())+" de "+std::to_string(report_.at("chapters").as_array().size())+" capítulos.";}status_.set_text(status);
   }
   void run(const std::vector<std::string> &args,int step){
     std::vector<const char*> argv;for(const auto &a:args)argv.push_back(a.c_str());argv.push_back(nullptr);GError *error=nullptr;

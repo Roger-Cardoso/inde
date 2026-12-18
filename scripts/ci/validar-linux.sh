@@ -31,7 +31,7 @@ fi
 cmake -S cpp -B build-nativo -G Ninja -DCMAKE_BUILD_TYPE=Release -DINDE_BUILD_CORE_TESTS=ON "${cmake_options[@]}"
 # The frozen base is EXCLUDE_FROM_ALL (its install rules must stay excluded).
 # Build its executable and regression targets explicitly in a clean checkout.
-cmake --build build-nativo --parallel 2 --target all inde-base/all
+cmake --build build-nativo --parallel 2 --target all inde-base/all -- -k 0
 case "$(. /etc/os-release; echo "$ID-$VERSION_ID")" in
   ubuntu-24.04) abi_base=ubuntu-24.04 ;;
   debian-12) abi_base=debian-12 ;;

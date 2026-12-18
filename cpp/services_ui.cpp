@@ -75,7 +75,7 @@ ServicesPanel::ServicesPanel(const std::filesystem::path &resources)
                                 ? "Ambiente pronto para conectar serviços."
                                 : "A instalação precisa de atenção:";
       for (const auto &check : v.at("checks").as_array())
-        message += "\n" + text(check, "message");
+        message += std::string("\n") + text(check, "message");
       status_.set_text(message);
     });
   });

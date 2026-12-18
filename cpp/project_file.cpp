@@ -165,7 +165,7 @@ CREATE INDEX record_keys ON record_versions(key,id);
   for (const auto *table : {"meta", "blobs", "record_versions", "version_refs",
                             "states", "entries"})
     for (const auto *op : {"UPDATE", "DELETE"})
-      s += "CREATE TRIGGER immutable_" + std::string(table) + "_" + op +
+      s += std::string("CREATE TRIGGER immutable_") + std::string(table) + "_" + op +
            " BEFORE " + op + " ON " + table +
            " BEGIN SELECT RAISE(ABORT,'immutable history'); END;";
   s += "CREATE TRIGGER immutable_entries_insert BEFORE INSERT ON entries WHEN "

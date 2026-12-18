@@ -75,7 +75,7 @@ std::pair<std::string,std::string> table(const V &block) {
       (kind == "outer" ? ";border:"+border : "")+"\">";
   std::string plain = text(block,"title") + " ";
   if (style.at("show_title").as_boolean())
-    html += "<caption style=\"caption-side:"+text(style,"caption_side")+";text-align:"+text(style,"caption_align")+"\">"+lines(text(block,"title"))+"</caption>";
+    html += std::string("<caption style=\"caption-side:")+text(style,"caption_side")+";text-align:"+text(style,"caption_align")+"\">"+lines(text(block,"title"))+"</caption>";
   html += "<colgroup>";
   for (std::size_t c=0;c<columns.size();++c) {
     const auto &weights=style.at("column_weights").as_array();
@@ -152,7 +152,7 @@ std::pair<std::string, std::string> render_objects(
     const auto &p=positions.at(id);
     const auto properties=editor::resolve(design,id);
     if(!editor::flag(properties,"include_output"))continue;
-    html+="<div class=\"inde-object\" data-object-id=\""+escape_html(id)+"\" data-object-kind=\""+escape_html(kind)+
+    html+=std::string("<div class=\"inde-object\" data-object-id=\"")+escape_html(id)+"\" data-object-kind=\""+escape_html(kind)+
         "\" style=\"--inde-reading-order:"+std::to_string(i)+";grid-row:"+std::to_string(p.row)+";grid-column:"+
         std::to_string(p.column)+" / span "+std::to_string(p.span)+";padding-inline-"+(p.column==1?"end":"start")+":"+number(V(p.gap),0,200)+"px\">";
     const auto &styles=composition.at("presentation").as_object();
@@ -176,7 +176,7 @@ std::pair<std::string, std::string> render_objects(
       if(editor::flag(properties,"keep_next"))style+="break-after:avoid;";
       style+=editor::flag(properties,"widow_orphan")?"orphans:2;widows:2;":"orphans:1;widows:1;";
     }
-    html+="<div class=\"inde-object-content\" style=\""+escape_html(style)+"\">";
+    html+=std::string("<div class=\"inde-object-content\" style=\"")+escape_html(style)+"\">";
     if(kind=="text") {
       const auto start=block.at("start").as_integer(),end=block.at("end").as_integer();
       require(start>=0 && end>=start);

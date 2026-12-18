@@ -2039,7 +2039,7 @@ void UnifiedCartographyWorkspace::refresh_ecology_controls() {
                               : "Versão " + std::to_string(e.ordinal);
     if (frame_->ecology_stale)
       summary += " · terreno alterado; atualize a camada antes de exibi-la";
-    summary += "\n" + std::to_string(e.regions.size()) +
+    summary += std::string("\n") + std::to_string(e.regions.size()) +
                " ecorregiões fictícias. Classes presentes:\n";
     for (std::size_t i = 1; i < areas.size(); ++i)
       if (areas[i] > 0)

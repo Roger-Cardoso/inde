@@ -493,7 +493,7 @@ carto::RegionPackage EarthReferenceWorkspace::prepare_cut() const {
     auto *digest = g_compute_checksum_for_data(
         G_CHECKSUM_SHA256, reinterpret_cast<const guchar *>(bytes.data()),
         bytes.size());
-    provenance += "\n" + std::string(name) + " · manifesto SHA-256 " + digest;
+    provenance += std::string("\n") + std::string(name) + " · manifesto SHA-256 " + digest;
     g_free(digest);
   }
   return carto::cut_atlas(

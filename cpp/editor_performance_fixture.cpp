@@ -15,7 +15,7 @@ int main(int argc,char **argv) {try {
   auto d=service.writing().create_document("Manuscrito de performance");
   for(std::size_t i=0;i<count;++i) {
     if(i)d.content+='\n';
-    if(i%13!=7)d.content+="Parágrafo "+std::to_string(i)+". A escritora observa a cidade. O texto conserva contexto, identidade e intenção. Uma cena continua depois da outra; nenhuma palavra deve desaparecer durante a revisão.";
+    if(i%13!=7)d.content+=std::string("Parágrafo ")+std::to_string(i)+". A escritora observa a cidade. O texto conserva contexto, identidade e intenção. Uma cena continua depois da outra; nenhuma palavra deve desaparecer durante a revisão.";
   }
   d.paragraphs=inde::project::identify_paragraphs(d.content);
   const auto rows=d.paragraphs.rows;
