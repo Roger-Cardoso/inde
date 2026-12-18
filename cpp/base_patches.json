@@ -381,6 +381,12 @@
         "\" de \" +\n                  std::to_string(",
         "std::string(\" de \") +\n                  std::to_string("
       ]
+    ],
+    "CMakeLists.txt": [
+      [
+        "pkg_check_modules(ICU REQUIRED IMPORTED_TARGET icu-i18n>=74)",
+        "pkg_check_modules(ICU REQUIRED IMPORTED_TARGET icu-i18n>=74)\ninde_bind_private_icu(PkgConfig::ICU)"
+      ]
     ]
   },
   "performance": {

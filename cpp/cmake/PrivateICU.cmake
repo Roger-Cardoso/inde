@@ -1,0 +1,17 @@
+# Bind the complete pinned runtime, never a mix selected from pkg-config -L order.
+function(inde_bind_private_icu target)
+  if(NOT INDE_PRIVATE_ICU_PREFIX)
+    return()
+  endif()
+  set(libraries)
+  foreach(component icui18n icuuc icudata)
+    set(library "${INDE_PRIVATE_ICU_PREFIX}/lib/lib${component}.so.74.2")
+    if(NOT EXISTS "${library}")
+      message(FATAL_ERROR "Private ICU 74.2 component missing: ${library}")
+    endif()
+    list(APPEND libraries "${library}")
+  endforeach()
+  set_property(TARGET ${target} PROPERTY INTERFACE_LINK_LIBRARIES "${libraries}")
+  set_property(TARGET ${target} PROPERTY INTERFACE_INCLUDE_DIRECTORIES
+    "${INDE_PRIVATE_ICU_PREFIX}/include")
+endfunction()

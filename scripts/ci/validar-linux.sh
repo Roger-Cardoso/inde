@@ -26,6 +26,7 @@ if [ "$(. /etc/os-release; echo "$ID-$VERSION_ID")" = debian-12 ]; then
   private_icu="$evidence/icu74/runtime"
   export PKG_CONFIG_PATH="$private_icu/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
   export LD_LIBRARY_PATH="$private_icu/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  python3 tests/test_private_icu_binding.py -v
   cmake_options+=("-DINDE_PRIVATE_ICU_PREFIX=$private_icu")
 fi
 cmake -S cpp -B build-nativo -G Ninja -DCMAKE_BUILD_TYPE=Release -DINDE_BUILD_CORE_TESTS=ON "${cmake_options[@]}"
