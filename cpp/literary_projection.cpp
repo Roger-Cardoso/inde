@@ -492,8 +492,13 @@ Chapter chapter(const V &unit, const Identity &identity,
     };
     std::string attrs;
     const auto attr = [&](std::string_view name, const std::string &value) {
-      if (!value.empty())
-        attrs += " " + std::string(name) + "=\"" + escape_html(value) + "\"";
+      if (!value.empty()) {
+        attrs += ' ';
+        attrs += name;
+        attrs += "=\"";
+        attrs += escape_html(value);
+        attrs += '"';
+      }
     };
     const auto public_id = Identity::lookup(identity.annotations, key, native);
     identifier(public_id);

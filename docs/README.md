@@ -5,6 +5,11 @@
 - [Arquitetura](arquitetura/) com contratos, decisões de integração e otimização.
 - [Validação](validacao/) com os resultados registrados e o escopo de cada entrega.
 
+## Distribuição e portabilidade
+
+- [Direção futura: mesmo executável no Windows e Linux, interface no navegador e backup opcional](arquitetura/DIRECAO-PORTATIL-WEB-E-BACKUP.md). Registro da discussão e plano por etapas; transição ainda não implementada.
+- [Reparos e validação de segurança e compatibilidade Linux — 17/12/2026](validacao/SEGURANCA-E-COMPATIBILIDADE-LINUX-2026-12-17.md). Trabalho sobre a distribuição nativa atual.
+
 ## Editor integrado
 
 - [EDITOR-06: abas consolidadas e Arquivo sem duplicatas](arquitetura/EDITOR-CONSOLIDACAO-06.md), [validação](validacao/VALIDACAO-EDITOR-CONSOLIDACAO-06.md).

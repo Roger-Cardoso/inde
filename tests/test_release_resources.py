@@ -1,6 +1,7 @@
 import hashlib
 import importlib.util
 import io
+import os
 import tarfile
 import tempfile
 import unittest
@@ -146,6 +147,21 @@ class ReleaseResources(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     module.download('https://example.invalid/', Path(folder) / 'download')
             self.assertFalse((Path(folder) / 'download').exists())
+
+    def test_local_package_refuses_fifo_without_blocking(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/'pipe';os.mkfifo(path)
+            with self.assertRaises(ValueError):
+                module.digest(path)
+
+    def test_local_package_size_limit_is_checked_before_restoration(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            archive,info=self.fixture(root,[('world/dist/data.js',b'world')])
+            with mock.patch.object(module,'MAX_ARCHIVE_BYTES',4):
+                with self.assertRaises(ValueError):
+                    module.restore(archive,root/'restored',info)
+            self.assertFalse((root/'restored').exists())
 
 
 if __name__ == '__main__':
