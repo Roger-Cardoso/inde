@@ -139,7 +139,8 @@ void VectorAtlas::index_water(std::shared_ptr<const Hydrology> water, bool merc,
     source.dry = reach.dry_flow_m3s;
     std::vector<Point> part;
     std::vector<double> flows;
-    std::optional<Point> last_lake;
+    Point last_lake{};
+    bool has_last_lake = false;
     double last_flow = 0;
     auto flush = [&] {
       if (part.size() > 1) {
@@ -182,13 +183,13 @@ void VectorAtlas::index_water(std::shared_ptr<const Hydrology> water, bool merc,
           append(midpoint(part.back(), p), (flows.back()+water->cells[cell].flow_m3s)*.5);
           flush();
         }
-        last_lake = p;last_flow=water->cells[cell].flow_m3s;
+        last_lake = p;has_last_lake = true;last_flow=water->cells[cell].flow_m3s;
         continue;
       }
-      if (part.empty() && last_lake) {
-        part.push_back(midpoint(p, *last_lake));flows.push_back((water->cells[cell].flow_m3s+last_flow)*.5);
+      if (part.empty() && has_last_lake) {
+        part.push_back(midpoint(p, last_lake));flows.push_back((water->cells[cell].flow_m3s+last_flow)*.5);
       }
-      last_lake.reset();
+      has_last_lake = false;
       append(p,water->cells[cell].flow_m3s);
     }
     flush();

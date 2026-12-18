@@ -197,7 +197,7 @@ void WritingWorkspace::show_semantic_layers(std::size_t offset) {
           q.limit = limit;
           for (const auto &p : service_.planning().time_points(axis, q))
             out.push_back(
-                {p.id, p.label, "Ordem: " + std::to_string(p.ordinal)});
+                {p.id, p.label, std::string("Ordem: ") + std::to_string(p.ordinal)});
           return out;
         });
     if (semantic_use_filter_.fictional_point_id) {
@@ -352,11 +352,11 @@ void WritingWorkspace::show_semantic_layers(std::size_t offset) {
               entity_names[v] = entity_label(v);
             corpus += " " + entity_names[v];
           } else if (value.kind == project::SemanticFieldKind::Enum)
-            corpus += " " + value_label(v);
+            corpus += std::string(" ") + value_label(v);
         }
       }
       for (const auto &b : a.fictional_time)
-        corpus += " " + semantic_time_label(b) + " " + b.notes + " " + b.source;
+        corpus += std::string(" ") + semantic_time_label(b) + " " + b.notes + " " + b.source;
       if (!needle.empty() &&
           Glib::ustring(corpus).casefold().find(needle) == Glib::ustring::npos)
         continue;
@@ -369,10 +369,10 @@ void WritingWorkspace::show_semantic_layers(std::size_t offset) {
     semantic_offset_ = offset;
     auto *summary =
         label(semantic_page_,
-              std::to_string(n) + " resultado(s) de " +
+              std::to_string(n) + std::string(" resultado(s) de ") +
                   std::to_string(d.semantics.annotations.size()) +
-                  " marcação(ões) • página " +
-                  std::to_string(offset / page_size + 1) + " de " +
+                  std::string(" marcação(ões) • página ") +
+                  std::to_string(offset / page_size + 1) + std::string(" de ") +
                   std::to_string(std::max(std::size_t{1},
                                           (n + page_size - 1) / page_size)));
     summary->add_css_class("context-summary");

@@ -141,8 +141,12 @@ def expand(name, text):
           const auto route = routes_.find(v->participation_id);
           if (route != routes_.end()) {
             std::string order = "\\nOrdem dos filhos diretos:";
-            for (std::size_t n=0; n<std::min<std::size_t>(route->second.size(),12); ++n)
-              order += "\\n" + std::to_string(n+1) + " · " + route->second[n].title;
+            for (std::size_t n=0; n<std::min<std::size_t>(route->second.size(),12); ++n) {
+              order += '\\n';
+              order += std::to_string(n+1);
+              order += " · ";
+              order += route->second[n].title;
+            }
             order += "\\nSelecione o trecho e arraste um marco na face. O canto redimensiona o trecho.";
             set_tooltip_text(get_tooltip_text().raw() + order);
           }

@@ -540,7 +540,11 @@ std::string encode_paths(const Paths &paths) {
       if (!first)
         out += ",";
       first = false;
-      out += "[" + decimal(xy.x) + "," + decimal(xy.y) + "]";
+      out += '[';
+      out += decimal(xy.x);
+      out += ',';
+      out += decimal(xy.y);
+      out += ']';
     }
     out += "]";
   }

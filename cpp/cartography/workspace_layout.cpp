@@ -74,7 +74,7 @@ void UnifiedCartographyWorkspace::organize_workspace() {
 .cartography-workspace stackswitcher button { min-width: 0; padding: 7px 8px; }
 .cartography-workspace stackswitcher button:checked { background: alpha(@inde_accent,0.12); border-color: @inde_accent; font-weight: 600; }
 )CSS");
-  Gtk::StyleProvider::add_provider_for_display(get_display(),css,GTK_STYLE_PROVIDER_PRIORITY_APPLICATION+1);
+  Gtk::StyleContext::add_provider_for_display(get_display(),css,GTK_STYLE_PROVIDER_PRIORITY_APPLICATION+1);
   toolbar_.add_css_class("carto-header");
   toolbar_.set_spacing(8);
   generator_button_.add_css_class("suggested-action");

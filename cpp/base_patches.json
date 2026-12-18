@@ -22,6 +22,10 @@
       [
         "sqlite3changeset_apply(raw, bytes.size(),",
         "sqlite3changeset_apply(raw, static_cast<int>(bytes.size()),"
+      ],
+      [
+        "  for (const auto &c : columns)\n    result += (result.empty() ? \"\" : \",\") + std::string(\"CAST(coalesce(\") +\n              quote(c) + \",'') AS TEXT)\";",
+        "  for (const auto &c : columns) {\n    if (!result.empty()) result += ',';\n    result += \"CAST(coalesce(\";\n    result += quote(c);\n    result += \",'') AS TEXT)\";\n  }"
       ]
     ],
     "src/persistence/recovery_codec.cpp": [
@@ -213,6 +217,22 @@
       [
         "buffer->get_iter_at_offset(k->end_offset)",
         "buffer->get_iter_at_offset(static_cast<int>(k->end_offset))"
+      ],
+      [
+        "\"\\n\" + author::field_label(",
+        "std::string(\"\\n\") + author::field_label("
+      ],
+      [
+        "\" (+\" + std::to_string(",
+        "std::string(\" (+\") + std::to_string("
+      ],
+      [
+        "\"\\nTrecho: \" + std::to_string(",
+        "std::string(\"\\nTrecho: \") + std::to_string("
+      ],
+      [
+        "\"\\nTempo (\"+value_label(",
+        "std::string(\"\\nTempo (\")+value_label("
       ]
     ],
     "src/ui/writing_workspace_semantic_fields.cpp": [
@@ -298,6 +318,68 @@
       [
         "current_document_ ? editor_scroll_.get_vadjustment()->get_value():captured_scroll(library_scroll_)",
         "current_document_ ? captured_scroll(editor_scroll_):captured_scroll(library_scroll_)"
+      ]
+    ],
+    "src/ui/contextual_canvas.cpp": [
+      [
+        "  const auto fg = get_color();",
+        "#if GTKMM_MAJOR_VERSION > 4 || (GTKMM_MAJOR_VERSION == 4 && GTKMM_MINOR_VERSION >= 10)\n  const auto fg = get_color();\n#else\n  const auto fg = get_style_context()->get_color();\n#endif"
+      ]
+    ],
+    "src/ui/reading_block_gutter.cpp": [
+      [
+        "  const auto color = get_color();",
+        "#if GTKMM_MAJOR_VERSION > 4 || (GTKMM_MAJOR_VERSION == 4 && GTKMM_MINOR_VERSION >= 10)\n  const auto color = get_color();\n#else\n  const auto color = get_style_context()->get_color();\n#endif"
+      ]
+    ],
+    "src/ui/contextual_planning_arrangement.cpp": [
+      [
+        "\"\\n\" + caption(e.note)",
+        "std::string(\"\\n\") + caption(e.note)"
+      ]
+    ],
+    "src/ui/work_setup.cpp": [
+      [
+        "\"Obra é o trabalho que você vai escrever ou organizar. \" + author::group_name(",
+        "std::string(\"Obra é o trabalho que você vai escrever ou organizar. \") + author::group_name("
+      ],
+      [
+        "\"Criar um \" + author::group_name(",
+        "std::string(\"Criar um \") + author::group_name("
+      ],
+      [
+        "\"Nome do \" + author::group_name(",
+        "std::string(\"Nome do \") + author::group_name("
+      ],
+      [
+        "\"Nome do novo \" + author::group_name(",
+        "std::string(\"Nome do novo \") + author::group_name("
+      ]
+    ],
+    "src/ui/writing_workspace_semantic_inspector.cpp": [
+      [
+        "\"Ordem: \" + std::to_string(",
+        "std::string(\"Ordem: \") + std::to_string("
+      ],
+      [
+        "\" \" + value_label(",
+        "std::string(\" \") + value_label("
+      ],
+      [
+        "\" \" + semantic_time_label(",
+        "std::string(\" \") + semantic_time_label("
+      ],
+      [
+        "\" resultado(s) de \" +\n                  std::to_string(",
+        "std::string(\" resultado(s) de \") +\n                  std::to_string("
+      ],
+      [
+        "\" marcação(ões) • página \" +\n                  std::to_string(",
+        "std::string(\" marcação(ões) • página \") +\n                  std::to_string("
+      ],
+      [
+        "\" de \" +\n                  std::to_string(",
+        "std::string(\" de \") +\n                  std::to_string("
       ]
     ]
   },

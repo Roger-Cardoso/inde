@@ -31,7 +31,14 @@ fi
 cmake -S cpp -B build-nativo -G Ninja -DCMAKE_BUILD_TYPE=Release -DINDE_BUILD_CORE_TESTS=ON "${cmake_options[@]}"
 # The frozen base is EXCLUDE_FROM_ALL (its install rules must stay excluded).
 # Build its executable and regression targets explicitly in a clean checkout.
-cmake --build build-nativo --parallel 2 --target all inde-base/all -- -k 0
+# Large hosted runners can use four workers; retain the two-worker memory
+# budget on smaller machines. Leave at least several GiB for the linker/OS.
+build_jobs=2
+if [ "$(nproc)" -ge 4 ] && [ "$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)" -ge 12000000 ]; then
+  build_jobs=4
+fi
+echo "C++ build workers: $build_jobs"
+cmake --build build-nativo --parallel "$build_jobs" --target all inde-base/all -- -k 0
 case "$(. /etc/os-release; echo "$ID-$VERSION_ID")" in
   ubuntu-24.04) abi_base=ubuntu-24.04 ;;
   debian-12) abi_base=debian-12 ;;

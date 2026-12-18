@@ -154,7 +154,7 @@ bool WritingWorkspace::semantic_tooltip(
       if (t) for (const auto &f : t->fields) {
         auto v = a.fields.find(f.key);
         if (v == a.fields.end() || v->second.values.empty()) continue;
-        text += "\n" + author::field_label(*t, f) + ": ";
+        text += std::string("\n") + author::field_label(*t, f) + ": ";
         const auto &first = v->second.values.front();
         const auto detail_text = v->second.kind == project::SemanticFieldKind::Entity
                     ? entity_label(first)
@@ -162,15 +162,15 @@ bool WritingWorkspace::semantic_tooltip(
                           ? value_label(first) : first;
         text += Glib::ustring(detail_text).substr(0, 120).raw();
         if (v->second.values.size() > 1)
-          text += " (+" + std::to_string(v->second.values.size()-1) + ")";
+          text += std::string(" (+") + std::to_string(v->second.values.size()-1) + ")";
         detail = true;
         if (a.type_key != "inde.semantic.perspective" || f.key == "viewpoint")
           break;
       }
-      if (!detail) text += "\nTrecho: " + std::to_string(k->end_offset-k->start_offset) + " caracteres";
+      if (!detail) text += std::string("\nTrecho: ") + std::to_string(k->end_offset-k->start_offset) + " caracteres";
       for(std::size_t n=0;n<std::min<std::size_t>(2,a.dates.size());++n) {
         const auto &b=a.dates[n];const auto r=service_.worldbuilding().temporal_reference(b.reference_id);
-        text+="\nTempo ("+value_label(b.role)+"): "+project::format_temporal_reference(service_.worldbuilding().calendar(r.calendar_id),r);
+        text+=std::string("\nTempo (")+value_label(b.role)+"): "+project::format_temporal_reference(service_.worldbuilding().calendar(r.calendar_id),r);
       }
       if(a.dates.size()>2)text+="\nOutras datas: consulte o detalhe da anotação.";
       if (text.size() > 4000) { text += "\nOutras marcações: consulte Marcações do texto."; break; }
