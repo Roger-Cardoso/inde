@@ -78,7 +78,7 @@ std::string WritingWorkspace::semantic_hint_at(std::size_t pos) {
         const auto value = a.fields.find(f.key);
         if (value == a.fields.end() || value->second.values.empty())
           continue;
-        out += "\n" + author::field_label(*type, f) + ": ";
+        out += std::string("\n") + author::field_label(*type, f) + ": ";
         for (std::size_t i = 0;
              i < std::min<std::size_t>(3, value->second.values.size()); ++i) {
           if (i)
@@ -100,7 +100,7 @@ std::string WritingWorkspace::semantic_hint_at(std::size_t pos) {
           break;
       }
     if (!a.notes.empty())
-      out += "\nNota: " + Glib::ustring(a.notes).substr(0, 150).raw();
+      out += std::string("\nNota: ") + Glib::ustring(a.notes).substr(0, 150).raw();
     std::size_t links = 0;
     for (const auto &r : d.semantics.relations) {
       const bool outgoing = r.source_annotation_id == a.id;
@@ -144,7 +144,7 @@ std::string WritingWorkspace::semantic_hint_at(std::size_t pos) {
       try {
         const auto ref = service_.worldbuilding().temporal_reference(
             a.dates[i].reference_id);
-        out += "\nData: " +
+        out += std::string("\nData: ") +
                project::format_temporal_reference(
                    service_.worldbuilding().calendar(ref.calendar_id), ref);
       } catch (const std::exception &) {
@@ -186,7 +186,7 @@ std::string WritingWorkspace::semantic_hint_at(std::size_t pos) {
                        [&](const auto &v) { return v.id == *r.anchor_id; });
       if (a != d.anchors.end() && pos >= a->start_offset &&
           pos < a->end_offset && refs++ < 3)
-        out += "\nVínculo com a ficha: " + entity_label(r.entity_id);
+        out += std::string("\nVínculo com a ficha: ") + entity_label(r.entity_id);
     }
   const auto links = linked_entities_at(pos);
   if (!links.empty()) {

@@ -63,7 +63,8 @@ def expand(name, text):
 }
 void SemanticAnchorEngine::inspect(project::Document &d) {''')
     elif name == 'src/project/semantic_registry.cpp':
-        replace('static const std::vector<AnnotationTypeDefinition> values{', '''static const std::vector<AnnotationTypeDefinition> values{
+        # Preserve the established default (Narração); callers use front().
+        replace('field("fingerprint", "Fonte revisada (SHA-256)", K::Text, true)}}};', '''field("fingerprint", "Fonte revisada (SHA-256)", K::Text, true)}},
       {"inde.author.narrative-section", "Seção Narrativa",
        "Estrutura e contexto autoral; texto livre permanente", 1, true, true,
        {field("name", "Nome", K::Text, true),
@@ -78,7 +79,7 @@ void SemanticAnchorEngine::inspect(project::Document &d) {''')
         field("time-source", "Origem do tempo", K::Enum, false, false, {"free"}),
         field("place", "Lugar — texto livre", K::Text),
         field("place-local", "Definir lugar aqui", K::Boolean),
-        field("place-source", "Origem do lugar", K::Enum, false, false, {"free"})}},''')
+        field("place-source", "Origem do lugar", K::Enum, false, false, {"free"})}}};''')
     elif name == 'src/project/semantic_validation.cpp':
         replace('#include "inde/project/text_semantics.hpp"',
                 '#include "inde/project/text_semantics.hpp"\n#include "inde/project/narrative_sections.hpp"')
