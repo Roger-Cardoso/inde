@@ -17,6 +17,7 @@ export P5_REQUIRE_COMMA_LOCALE=1
   c++ --version
   pkg-config --modversion gtk4 gtkmm-4.0 glib-2.0 sqlite3 icu-uc
 } > "$evidence/platform.txt"
+python3 tests/test_elf_identity.py -v
 python3 scripts/manutencao/restaurar-recursos-release.py
 python3 verificar_base.py --extrair
 python3 verificar_base.py --integrado --extrair
@@ -47,23 +48,38 @@ case "$(. /etc/os-release; echo "$ID-$VERSION_ID")" in
 esac
 python3 scripts/manutencao/verificar-abi-linux.py --base "$abi_base" \
   build-nativo/inde-especial build-nativo/inde_web_bridge build-nativo/inde_implementation_demo > "$evidence/abi.json"
-ctest --test-dir build-nativo --output-on-failure -j2
-python3 tests/project_file/test_prediction_model.py -v
-python3 tests/test_release_resources.py -v
-python3 tests/test_linux_abi.py -v
-python3 tests/test_safe_source_extract.py -v
-python3 tests/test_ambiente_importacao.py -v
+validation_failed=0
+run_gate() {
+  if "$@"; then
+    return 0
+  else
+    validation_failed=1
+    printf 'FAILED validation gate: %s\n' "$*"
+    return 0 # Collect independent diagnostics; never generate a candidate below.
+  fi
+}
+run_gate ctest --test-dir build-nativo --output-on-failure -j2
+run_gate python3 tests/project_file/test_prediction_model.py -v
+run_gate python3 tests/test_release_resources.py -v
+run_gate python3 tests/test_linux_abi.py -v
+run_gate python3 tests/test_safe_source_extract.py -v
+run_gate python3 tests/test_ambiente_importacao.py -v
 cmake -S tests/project_file -B build-linux-sanitize -G Ninja -DCMAKE_BUILD_TYPE=Debug -DP5_SANITIZE=ON
 cmake --build build-linux-sanitize --parallel 2
-ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
+run_gate env ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
   ctest --test-dir build-linux-sanitize --output-on-failure
-xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp' dbus-run-session -- \
+run_gate xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp' dbus-run-session -- \
   sh -c 'xfwm4 --compositor=off >"$INDE_CI_EVIDENCE/wm-navigation.log" 2>&1 & python3 tests/project_file/test_native_focused_navigation.py "$INDE_CI_EVIDENCE/navigation" --extended'
-xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp' dbus-run-session -- \
+run_gate xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp' dbus-run-session -- \
   sh -c 'xfwm4 --compositor=off >"$INDE_CI_EVIDENCE/wm-layout.log" 2>&1 & python3 tests/project_file/test_native_page_structure.py "$INDE_CI_EVIDENCE/layout" --extended'
-INDE_AUDIT_ROUTES=biblioteca INDE_AUDIT_FONT='Sans 12' INDE_AUDIT_SIZES=960x700 \
+run_gate env INDE_AUDIT_ROUTES=biblioteca INDE_AUDIT_FONT='Sans 12' INDE_AUDIT_SIZES=960x700 \
   xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp' dbus-run-session -- \
   sh -c 'xfwm4 --compositor=off >"$INDE_CI_EVIDENCE/wm-font.log" 2>&1 & python3 tests/project_file/test_native_page_structure.py "$INDE_CI_EVIDENCE/font12" --extended'
+
+if [ "$validation_failed" -ne 0 ]; then
+  echo 'Validation failed; no candidate will be generated.'
+  exit 1
+fi
 
 # Build a transportable candidate after the source and sanitizer gates passed.
 mkdir -p "$evidence/package"

@@ -1,5 +1,4 @@
 """Stage the actual CMake install, then probe its desktop command in isolation."""
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -7,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from elf_identity import same_installed_elf
 
 build = Path(sys.argv[1]).resolve()
 with tempfile.TemporaryDirectory(prefix='inde-install-') as temporary:
@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory(prefix='inde-install-') as temporary:
     assert 'standard::content-type: application/x-inde-project' in recognized, recognized
     assert 'application-x-inde-project' in recognized, recognized
     native = installed / 'bin/inde-especial'
-    assert hashlib.sha256(native.read_bytes()).digest() == hashlib.sha256((build / 'inde-especial').read_bytes()).digest()
+    assert same_installed_elf(build / 'inde-especial', native, root), 'Installed executable payload differs'
     for required in ('ambiente.py', 'publicacao.py', 'crud.py', 'ponte_inde.py',
                      'identidade_publica.py', 'importacao.py', 'importar_obra.py',
                      'build-nativo/inde_web_bridge', 'motor/gerar_site.py',
