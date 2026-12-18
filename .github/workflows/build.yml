@@ -10,7 +10,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: linux-compatibility-${{ github.ref }}
+  # Keep evidence from earlier revisions while checking a compiler-specific fix.
+  # Only duplicate executions of the same revision cancel each other.
+  group: linux-compatibility-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:

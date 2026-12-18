@@ -9,6 +9,7 @@
 
 - [Direção futura: mesmo executável no Windows e Linux, interface no navegador e backup opcional](arquitetura/DIRECAO-PORTATIL-WEB-E-BACKUP.md). Registro da discussão e plano por etapas; transição ainda não implementada.
 - [Reparos e validação de segurança e compatibilidade Linux — 17/12/2026](validacao/SEGURANCA-E-COMPATIBILIDADE-LINUX-2026-12-17.md). Trabalho sobre a distribuição nativa atual.
+- [Como escolher e testar o candidato Linux](guias/TESTAR-CANDIDATO-LINUX.md), com perfil fictício e sem instalação global.
 
 ## Editor integrado
 

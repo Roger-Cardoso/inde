@@ -582,9 +582,12 @@ Chapter chapter(const V &unit, const Identity &identity,
     const auto at = from->attributes.find(marker);
     if (at == std::string::npos)
       from->attributes += marker + escape_html(target) + "\"";
-    else
+    else {
+      std::string extra_target = " ";
+      extra_target += escape_html(target);
       from->attributes.insert(from->attributes.find('\"', at + marker.size()),
-                              " " + escape_html(target));
+                              extra_target);
+    }
   }
 
   for (const auto &format : list(doc, "formatting")) {
