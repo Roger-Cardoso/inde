@@ -18,6 +18,7 @@ fontes/inde-integrado-schema37/
 /entregas/Implementacao-e-Reparo-IR01/*
 !/entregas/Implementacao-e-Reparo-IR01/demonstracao/
 /entregas/Implementacao-e-Reparo-IR01/demonstracao/testes/
+/entregas/Implementacao-e-Reparo-IR01/demonstracao/testes-linux/
 # Large mandatory runtime assets are restored from the checksummed release.
 /recursos/cartografia-referencia/mapas/*/dist/
 /recursos/cartografia-referencia/mapas/*/source/

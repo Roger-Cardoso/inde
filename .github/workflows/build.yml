@@ -44,7 +44,7 @@ jobs:
             libgtkmm-4.0-dev libsoup-3.0-dev libsecret-1-0 libsqlite3-dev uuid-dev \
             libicu-dev libhunspell-dev libenchant-2-2 hunspell-pt-br libfontconfig-dev \
             xvfb xauth xdotool xclip xfwm4 dbus-x11 x11-xkb-utils imagemagick \
-            shared-mime-info desktop-file-utils python3-gi libgtk-3-bin locales fonts-dejavu-core
+            shared-mime-info desktop-file-utils xdg-utils python3-gi libgtk-3-bin locales fonts-dejavu-core
           localedef -i pt_BR -f UTF-8 pt_BR.UTF-8
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Prepare an unprivileged test user
