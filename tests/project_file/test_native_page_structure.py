@@ -3,6 +3,7 @@ import hashlib,json,os,signal,subprocess,sys,time
 from pathlib import Path
 BASE=Path(__file__).resolve().parents[2];sys.path.insert(0,str(BASE))
 from ambiente import native_environment
+from native_diagnostics import collect_startup_diagnostics
 root=Path(sys.argv[1]).resolve();root.mkdir(parents=True,exist_ok=False)
 executable=Path(os.environ.get('INDE_TEST_EXECUTABLE',BASE/'build-nativo/inde-especial')).resolve()
 (root/'binary.json').write_text(json.dumps({'executable':str(executable),'sha256':hashlib.sha256(executable.read_bytes()).hexdigest()},indent=2))
@@ -31,7 +32,9 @@ def controls(s,name=None,label=None):return [c for c in s.get('controls',[]) if 
 def wait(fn,why,timeout=35):
  until=time.monotonic()+timeout
  while time.monotonic()<until:
-  if app.poll() is not None:raise RuntimeError('Encerrou '+why)
+  if app.poll() is not None:
+   if why=='Abrir':collect_startup_diagnostics(executable,packet,env,root)
+   raise RuntimeError('Encerrou '+why)
   s=state()
   if fn(s):return s
   time.sleep(.08)
